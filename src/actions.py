@@ -7,8 +7,10 @@ import subprocess
 import sys
 import time
 import webbrowser
+import winsound
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+from math import ceil
 from pathlib import Path
 from shutil import which
 from typing import TYPE_CHECKING
@@ -104,10 +106,18 @@ class ActionDispatcher:
         self._hand = None
         self._executor = ThreadPoolExecutor(max_workers=1)
         self._screenshot = None
+        self._study_until = None
 
     @property
     def hold_feedback(self) -> tuple[float, bool]:
         return self._hold.progress, self._hold.latched
+
+    @property
+    def study_label(self) -> str:
+        if self._study_until is None:
+            return ""
+        minutes, seconds = divmod(max(0, ceil(self._study_until - time.monotonic())), 60)
+        return f"Study timer  {minutes:02d}:{seconds:02d}"
 
     def reset_tracking(self) -> None:
         self.mouse.reset_pointer()
@@ -154,6 +164,14 @@ class ActionDispatcher:
         self, pose: str | None, handedness: str | None, x: float = 0.0, y: float = 0.0,
         scroll_y: float = 0.0,
     ) -> None:
+        if self._study_until is not None and time.monotonic() >= self._study_until:
+            self._study_until = None
+            self.status = "Study timer complete"
+            try:
+                winsound.MessageBeep()
+            except RuntimeError:
+                logger.info("Study timer finished without a notification sound")
+
         if self._screenshot is not None and self._screenshot.done():
             try:
                 message = f"Saved {self._screenshot.result().name}"
@@ -204,6 +222,11 @@ class ActionDispatcher:
                 self.status = "Saving screenshot..."
         elif command == "Four fingers":
             self.status = open_browser()
+        elif command == "Study setup":
+            subprocess.Popen(["notepad.exe"])
+            open_browser()
+            self._study_until = time.monotonic() + 25 * 60
+            self.status = "Study setup opened"
 
     def close(self) -> None:
         self._executor.shutdown()

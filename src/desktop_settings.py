@@ -5,12 +5,13 @@ from __future__ import annotations
 import json
 import logging
 import os
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from math import isfinite
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 from src.config import CAMERA_INDEX
+from src.gesture_studio import GestureBinding, load_bindings
 
 REACH_RANGE = (0.40, 0.88)
 SENSITIVITY_RANGE = (0.15, 0.85)
@@ -35,6 +36,7 @@ class DesktopSettings:
     click_hold: float = DEFAULT_CLICK_HOLD
     pinch_click: bool = False
     face_recognition: bool = True
+    gesture_bindings: dict[int, GestureBinding] = field(default_factory=dict)
 
     @classmethod
     def load(cls, path: Path) -> DesktopSettings:
@@ -53,6 +55,7 @@ class DesktopSettings:
             defaults.pinch_click = saved["pinch_click"]
         if type(saved.get("face_recognition")) is bool:
             defaults.face_recognition = saved["face_recognition"]
+        defaults.gesture_bindings = load_bindings(saved.get("gesture_bindings"))
         index = saved.get("camera_index")
         if type(index) is int and 0 <= index <= MAX_CAMERA_INDEX:
             defaults.camera_index = index

@@ -1,6 +1,7 @@
 """Draw the desktop preview, controls, and calibration guide."""
 
 from functools import lru_cache
+from time import monotonic
 
 import cv2
 import numpy as np
@@ -11,6 +12,7 @@ from src.desktop_settings import (
     CLICK_HOLD_RANGE, MAX_CAMERA_INDEX, REACH_RANGE, SENSITIVITY_RANGE, DesktopSettings,
 )
 from src.face_memory import FaceAction, FaceView
+from src.gesture_studio import EXAMPLE_COUNT, SHORTCUTS, SLOT_COUNT, GestureStudio
 from src.hand_tracker import HandResult
 from src.pause_hotkey import PAUSE_SHORTCUT
 
@@ -92,7 +94,7 @@ def _name_image(name: str) -> np.ndarray:
 
 class ControlPanel:
     WIDTH = 320
-    MIN_HEIGHT = 530
+    MIN_HEIGHT = 567
 
     def __init__(self, dispatcher: ActionDispatcher, settings: DesktopSettings) -> None:
         self._dispatcher = dispatcher
@@ -108,6 +110,9 @@ class ControlPanel:
         self.face_view = (FaceView("Checking for a face") if self.face_enabled else
                           FaceView("Recognition off", action=FaceAction.ENABLE))
         self.face_request = None
+        self.studio = GestureStudio(settings.gesture_bindings)
+        self.studio_open = False
+        self.motion_hint = ""
         self._selected_camera = settings.camera_index
 
     def open_calibration(self) -> None:
@@ -117,11 +122,22 @@ class ControlPanel:
         self.calibrating = True
 
     def toggle_actions(self) -> None:
-        if self.camera_live and not self.calibrating and self.face_view.action is not FaceAction.CANCEL:
+        if self.camera_live and not self.calibrating and not self.studio_open and self.face_view.action is not FaceAction.CANCEL:
             self._dispatcher.configure(enabled=not self._dispatcher.enabled)
+
+    def toggle_studio(self) -> None:
+        if self.calibrating:
+            return
+        self.studio_open = not self.studio_open
+        self.studio.select(self.studio.slot)
+        self._dispatcher.pause("Actions paused for Gesture Studio" if self.studio_open else "Actions paused")
 
     def on_click(self, event, x, y, flags, *_args) -> None:
         x -= self._camera_width
+        if self.studio_open:
+            if event == cv2.EVENT_LBUTTONUP:
+                self._click_studio(x, y)
+            return
         if self.calibrating:
             if event == cv2.EVENT_LBUTTONUP:
                 if 49 <= y < 79:
@@ -158,6 +174,26 @@ class ControlPanel:
                 if left <= x <= right:
                     self.face_request = action
                     break
+        if 16 <= x <= 153 and 526 <= y <= 555:
+            self.toggle_studio()
+
+    def _click_studio(self, x: int, y: int) -> None:
+        if 16 <= x < 304 and 65 <= y <= 94:
+            self.studio.select((x - 16) // 96)
+        elif 16 <= x <= 303 and 142 <= y <= 170 and self.camera_live:
+            self.studio.start(monotonic())
+        elif 16 <= x <= 303 and 222 <= y <= 251:
+            if x <= 48:
+                self.studio.action = (self.studio.action - 1) % len(SHORTCUTS)
+            elif x >= 271:
+                self.studio.action = (self.studio.action + 1) % len(SHORTCUTS)
+        elif 16 <= x <= 303 and 280 <= y <= 309:
+            if x <= 159:
+                self.save_requested = self.studio.save() or self.save_requested
+            elif x >= 168:
+                self.save_requested = self.studio.clear() or self.save_requested
+        elif 16 <= x <= 303 and 351 <= y <= 380:
+            self.toggle_studio()
 
     def _face_buttons(self):
         if self.face_view.action:
@@ -209,6 +245,9 @@ class ControlPanel:
                 cv2.circle(preview, point, 3, _TEXT, cv2.FILLED, cv2.LINE_AA)
             if self.calibrating:
                 cv2.circle(preview, points[8], 9, _BLUE, 2, cv2.LINE_AA)
+        if self.studio_open and self.studio.capture and len(self.studio.capture.points) > 1:
+            trace = np.rint(np.asarray(self.studio.capture.points) * max(width, height)).astype(np.int32)
+            cv2.polylines(preview, [trace], False, _GREEN, 2, cv2.LINE_AA)
         if not self.camera_live:
             _text(preview, "Waiting for a camera", 24, 44, 0.75, _TEXT, 2)
             hint = ("Choose a camera and select Preview." if self.calibrating
@@ -217,12 +256,38 @@ class ControlPanel:
 
         panel = image[:, width:]
         panel[:] = _BACKGROUND
-        if self.calibrating:
+        if self.studio_open:
+            self._draw_studio(panel)
+        elif self.calibrating:
             self._draw_calibration(panel, camera_index)
         else:
             self._draw_controls(panel, hand, pose, fps, global_pause)
             self._draw_face_memory(panel)
+            _button(panel, "Gesture Studio [T]", 16, 526, 153, 555)
+            if self._dispatcher.study_label:
+                _text(panel, self._dispatcher.study_label, 165, 546, 0.43, _GREEN)
         return image
+
+    def _draw_studio(self, panel) -> None:
+        studio = self.studio
+        _text(panel, "Gesture Studio", 16, 28, 0.7, thickness=2)
+        _text(panel, "Pick a shortcut slot", 16, 52, 0.46, _MUTED)
+        for slot in range(SLOT_COUNT):
+            left = 16 + slot * 96
+            label = f"{slot + 1} {'Saved' if slot in studio.bindings else 'Empty'}"
+            _button(panel, label, left, 65, left + 91, 94, _MATCH if slot == studio.slot else _BUTTON)
+        _text(panel, f"Examples  {len(studio.examples)}/{EXAMPLE_COUNT}", 16, 126, 0.49, _BLUE)
+        label = "Restart examples" if len(studio.examples) == EXAMPLE_COUNT else "Record example"
+        _button(panel, label if self.camera_live else "Camera required", 16, 142, 303, 170)
+        _text(panel, studio.message, 16, 193, 0.39, _MUTED)
+        _text(panel, "Assigned shortcut", 16, 215, 0.43, _MUTED)
+        _button(panel, "<", 16, 222, 48, 251)
+        _text(panel, SHORTCUTS[studio.action].label, 62, 242, 0.51)
+        _button(panel, ">", 271, 222, 303, 251)
+        _button(panel, "Save gesture", 16, 280, 159, 309)
+        _button(panel, "Clear slot", 168, 280, 303, 309)
+        _button(panel, "Done [T]", 16, 351, 303, 380)
+        _text(panel, "In Pointer, hold four fingers to start a trace.", 16, 410, 0.39, _MUTED)
 
     def _draw_face_memory(self, panel) -> None:
         cv2.line(panel, (16, 408), (303, 408), _RING_TRACK, 1, cv2.LINE_AA)
@@ -314,4 +379,4 @@ class ControlPanel:
         _text(panel, shortcut, 16, 369, 0.45, _BLUE if global_pause else _MUTED)
         hint = ("Open palm for wheel  /  S for setup" if state.mode != "Tools"
                 else "S to calibrate  /  Q or Esc to quit")
-        _text(panel, hint, 16, 391, 0.43, _MUTED)
+        _text(panel, self.motion_hint or hint, 16, 391, 0.43, _MUTED)

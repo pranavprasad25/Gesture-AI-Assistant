@@ -80,6 +80,12 @@ Face recognition works offline. The app saves names and face templates in `%LOCA
 
 With actions enabled in **Pointer** or **Media**, hold an open palm to open the wheel at the cursor. Point and move your finger toward one of the four options, then pinch to confirm it. Make a fist to dismiss the wheel. The options follow the foreground app, with browser tab controls, Spotify playback controls, and general desktop shortcuts. Switching windows closes the wheel. **Tools** keeps its open-palm screenshot gesture.
 
+#### Gesture Studio
+
+Open **Gesture Studio** or press **T** in the app. Pick one of three slots, record the same motion three times by pointing and drawing in the air, then lower your hand after each example. Pick a shortcut and select **Save gesture**. **Study setup** opens Notepad and your browser and starts a 25-minute timer in Gesture AI.
+
+To run a saved shortcut, enable actions in **Pointer**, hold four fingers, then point and draw your motion. Lower your hand to finish. An unclear match leaves the shortcut idle. Switching windows cancels the attempt.
+
 #### Camera and cursor calibration
 
 1. Open **Calibrate** or press <kbd>S</kbd> while the window has focus. Gesture actions pause so you can adjust your setup.

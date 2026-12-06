@@ -23,6 +23,7 @@ from src.face_dialogs import manage_faces, name_face
 from src.face_memory import FaceAction, FaceMemory
 from src.face_profiles import FaceProfiles
 from src.fps_counter import FPSCounter
+from src.gesture_studio import LearnedGestureInput
 from src.hand_tracker import HandTracker
 from src.mouse_controller import MouseController
 from src.pause_hotkey import GlobalPauseHotkey
@@ -70,6 +71,7 @@ def main() -> int:
         settings = DesktopSettings.load(path)
         dispatcher = ActionDispatcher(MouseController(settings), settings)
         panel = ControlPanel(dispatcher, settings)
+        learned = LearnedGestureInput(settings.gesture_bindings)
         cv2.namedWindow(WINDOW_NAME, cv2.WINDOW_NORMAL)
         window_open = True
         cv2.setMouseCallback(WINDOW_NAME, panel.on_click)
@@ -115,6 +117,8 @@ def main() -> int:
                     except OSError as error:
                         logger.warning("Could not save desktop settings: %s", error)
                         dispatcher.pause("Settings applied. Could not save.")
+                        if panel.studio_open:
+                            panel.studio.message = "Could not save. Changes are session only."
                     else:
                         dispatcher.pause("Settings saved. Actions paused.")
 
@@ -144,7 +148,7 @@ def main() -> int:
 
                 hand = None
                 was_capturing = faces.capturing
-                enrollment = faces.update(frame if live and not panel.calibrating else None)
+                enrollment = faces.update(frame if live and not panel.calibrating and not panel.studio_open else None)
                 if faces.capturing and not was_capturing:
                     dispatcher.pause("Actions paused for face capture")
                 panel.face_enabled = faces.enabled
@@ -173,9 +177,17 @@ def main() -> int:
                 if hotkey.take_pause_request():
                     dispatcher.pause("Actions paused by global shortcut")
                 pose = dispatcher.recognize_pose(hand)
+                now = time.monotonic()
+                if panel.studio_open:
+                    panel.studio.update(hand, pose, max(width, height), now)
+                learned_control, learned_shortcut = learned.update(
+                    hand, pose, max(width, height), now,
+                    available=dispatcher.enabled and dispatcher.mode == "Pointer" and wheel.view is None,
+                )
+                panel.motion_hint = learned.message
                 consumed, shortcut = wheel.update(
-                    hand, pose, time.monotonic(),
-                    available=wheel_available and dispatcher.enabled and dispatcher.mode != "Tools",
+                    hand, pose, now,
+                    available=wheel_available and dispatcher.enabled and dispatcher.mode != "Tools" and not learned_control,
                 )
                 try:
                     overlay.render_wheel(wheel.view)
@@ -187,7 +199,9 @@ def main() -> int:
                     dispatcher.pause("Wheel unavailable. Actions paused.")
                 if shortcut is not None:
                     dispatcher.run_shortcut(shortcut, wheel.target)
-                if hand and not consumed:
+                if learned_shortcut is not None:
+                    dispatcher.run_shortcut(learned_shortcut, learned.target)
+                if hand and not consumed and not learned_control:
                     tip = hand.landmarks[8]
                     dispatcher.update(
                         pose, hand.handedness, tip.x / width, tip.y / height, hand.landmarks[0].y / height,
@@ -204,7 +218,11 @@ def main() -> int:
                 if key in (ord("q"), ord("Q"), 27) or cv2.getWindowProperty(WINDOW_NAME, cv2.WND_PROP_VISIBLE) < 1:
                     return 0
                 if not panel.calibrating:
-                    if key in (ord("s"), ord("S")):
+                    if key in (ord("t"), ord("T")):
+                        panel.toggle_studio()
+                    elif panel.studio_open:
+                        continue
+                    elif key in (ord("s"), ord("S")):
                         panel.open_calibration()
                     elif key == ord(" "):
                         panel.toggle_actions()
