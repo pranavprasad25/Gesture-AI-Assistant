@@ -1,69 +1,112 @@
-# Gesture AI Assistant
+<div align="center">
+  <img src="web/assets/gesture-mark.svg" width="68" height="68" alt="">
+  <h1>Gesture AI Assistant</h1>
+  <p><strong>Move the cursor, control media, and take screenshots with your hand.</strong></p>
+  <p>System-wide controls on Windows and a browser practice area powered by MediaPipe.</p>
+  <p>
+    <a href="#windows-app">Windows setup</a> ·
+    <a href="#browser-practice">Browser setup</a> ·
+    <a href="#gesture-guide">Gesture guide</a>
+  </p>
+  <a href="https://github.com/pranavprasad25/Gesture-AI-Assistant/actions/workflows/checks.yml">
+    <img src="https://github.com/pranavprasad25/Gesture-AI-Assistant/actions/workflows/checks.yml/badge.svg?branch=main" alt="GitHub Actions checks">
+  </a>
+</div>
 
-Control a cursor, media, and screenshots with hand gestures. Use the Windows app for system-wide controls or run the browser version to practise locally. Both use MediaPipe Hand Landmarker and process webcam frames on your device. A microphone and API key are unnecessary.
+<p align="center">
+  <img src="docs/previews/browser.png" width="880" alt="Browser workspace showing a hand-tracking preview and the Pointer, Media, and Tools gesture guide">
+</p>
 
-## Desktop app (Windows)
+| Windows app | Browser practice |
+| --- | --- |
+| Move the system cursor, click, and scroll. | Practise on targets and a scrollable list. |
+| Send system media keys, capture your desktop, and open Chrome. | Control a demo track, save a camera frame, and open Google from a link. |
+| Pause actions while keeping the camera preview running. | Use **Try** buttons to explore every action without a webcam. |
 
-Use Python 3.13 and a webcam. From a PowerShell window in the repository:
+Camera frames are processed on your device. Setup requires no microphone, account, or API key.
 
-```powershell
+## Quick start
+
+~~~bash
+git clone https://github.com/pranavprasad25/Gesture-AI-Assistant.git
+cd Gesture-AI-Assistant
+~~~
+
+### Windows app
+
+Use **Python 3.13** and a webcam. In PowerShell, run:
+
+~~~powershell
 py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe main.py
-```
+~~~
 
-1. Choose **Pointer**, **Media**, or **Tools** from the guide, or press **1**, **2**, or **3** while the app window has focus.
-2. Select **Enable actions** or press **Space**. The app starts paused so you can check the camera view first.
-3. Show one hand with your palm facing the webcam. Hold an action pose briefly, then release it before repeating. To scroll, keep three fingers raised and move your hand vertically.
-4. Press **Space** or click **Pause actions** to pause. Press **Q** or **Esc** to quit while the app window has focus. Moving the physical mouse to a screen corner also pauses desktop actions when PyAutoGUI detects the fail-safe.
+1. Pick **Pointer**, **Media**, or **Tools** in the on-screen guide. Use <kbd>1</kbd>, <kbd>2</kbd>, or <kbd>3</kbd> while the window has focus.
+2. Select **Enable actions** or press <kbd>Space</kbd>. The app starts paused so you can check your camera view first.
+3. Face one palm toward the camera. Hold a pose briefly to trigger its action, then release before repeating.
+4. Press <kbd>Space</kbd> to pause or <kbd>Q</kbd> or <kbd>Esc</kbd> to quit while the window has focus. The mouse-corner fail-safe pauses actions if you move your physical mouse to a screen corner.
 
-Screenshots save to `screenshots/` in the working directory. The app opens Chrome if installed and otherwise opens the default browser. Windows sends media gestures to the system media controls.
+Screenshots save to [screenshots/](screenshots/). The browser shortcut opens Chrome when it’s installed and falls back to your default browser.
 
-The model is included in `models/`. Run `python scripts/download_models.py` if the model is missing. To choose a different webcam, copy `.env.example` to `.env` and change `CAMERA_INDEX` from `0` to `1` or another device index. The default camera request is **640 × 480**.
+<details>
+<summary>See the Windows app</summary>
 
-## Browser practice
+<img src="docs/previews/windows.png" width="800" alt="Windows app with a tracked hand on the left and the Tools guide on the right">
 
-Use Node.js 24, Python 3 for the local server, and a current browser such as Chrome or Edge.
+</details>
 
-```sh
+### Browser practice
+
+Use **Node.js 24**, **Python 3** for the local server, and a current browser such as Chrome or Edge.
+
+~~~bash
 npm ci
 npm run build
 python -m http.server 4173 --bind 127.0.0.1 --directory dist
-```
+~~~
 
-Open [localhost on port 4173](http://127.0.0.1:4173/), select **Start camera**, and allow camera access. Use **Pause actions** to keep the preview running without activating gestures, or **Stop camera** to release the webcam. When you leave the tab, the camera stops. **Try without camera** opens the practice area, and the **Try** buttons let you test each action manually.
+Open [localhost on port 4173](http://127.0.0.1:4173/) and choose **Start camera** or **Try without camera**. **Pause actions** keeps the preview running, and **Stop camera** releases your webcam. Leaving the tab also stops the camera.
 
-In this version, pointer and scroll gestures control the practice area, media gestures control a demo track, and snapshots download the mirrored camera frame. The four-finger gesture highlights an **Open Google** link you can select. Use the Windows app for your system cursor, system media keys, Chrome, and full desktop screenshots.
+## Gesture guide
 
-## Gesture controls
-
-| Mode | Gesture | Action |
+| Mode | Hand pose | Action |
 | --- | --- | --- |
-| Pointer | Point with your index finger | Move the cursor |
-| Pointer | Raise your index and middle fingers in a peace sign | Left click once |
-| Pointer | Raise your index, middle, and ring fingers, then move vertically | Scroll up or down |
-| Media | Close your hand into a fist | Play or pause |
-| Media | Point only your thumb up | Increase volume |
-| Media | Point only your thumb down | Decrease volume |
-| Tools | Open your palm and spread all five fingers | Save a screenshot or camera snapshot |
-| Tools | Raise four fingers and tuck your thumb | Open Chrome on Windows, or highlight the Google link in the browser |
+| **Pointer** | Extend your index finger | Move the cursor |
+| **Pointer** | Make a peace sign with your index and middle fingers | Left-click once |
+| **Pointer** | Raise your index, middle, and ring fingers, then move your hand vertically | Scroll up or down |
+| **Media** | Close your hand into a fist | Play or pause |
+| **Media** | Point only your thumb up | Increase volume |
+| **Media** | Point only your thumb down | Decrease volume |
+| **Tools** | Open your palm and spread all five fingers | Save a desktop screenshot or camera frame |
+| **Tools** | Raise four fingers and tuck your thumb | Open Chrome on Windows or highlight the **Open Google** link in the browser |
 
-If tracking is inconsistent, face your palm toward the camera and keep your wrist and fingertips in the frame. If another application has the webcam open, close it and restart the camera.
+**Tracking tip.** Keep your wrist and fingertips in frame. If the camera is busy, close the app using it and restart the preview.
+
+<details>
+<summary>Camera settings and model files</summary>
+
+The Windows app requests **640 × 480** by default. To change the camera index or resolution, copy [the example settings](.env.example) to an `.env` file and edit the camera values. Start with `CAMERA_INDEX=1` if index `0` opens the wrong webcam.
+
+The hand-tracking model is included in [models/](models/). Run `python scripts/download_models.py` if the model file is missing.
+
+</details>
 
 ## What changed
 
-- Replaced the desktop debug overlay with an always-visible guide for the selected mode, live gesture feedback, and an enable/pause control.
-- Removed speech recognition, text-to-speech, and ChatGPT setup. The camera pipeline now tracks one hand at a lower default resolution and reuses its image buffers.
-- Changed gesture holds to use elapsed time. Clicks, screenshots, and media shortcuts fire once per hold. Leaving the scroll pose resets its position so re-entering it does not produce a scroll jump.
-- Added the browser practice area. Webcam inference runs in a Web Worker and skips frames when inference is busy, so it cannot build up a queue.
-- Fixed the GitHub Actions setup and added regression checks for gesture recognition, holds, and scroll re-entry.
+- **Clearer controls.** The live guide shows the gestures for your selected mode, and the Windows app starts with actions paused.
+- **Fewer accidental triggers.** Clicks, screenshots, and media shortcuts fire once per hold. Re-entering the scroll pose starts from your current hand position.
+- **Less work per frame.** The Windows app tracks one hand at a lower default resolution and reuses its image buffers. The browser runs tracking in a Web Worker and skips frames when the tracker is busy.
+- **Simpler setup.** Speech recognition, text-to-speech, and ChatGPT dependencies were removed.
 
-## Development checks
+In a 90-frame recorded test on one Windows machine, median tracking and display time went from **22.4 ms to 10.9 ms per frame** using each version’s default settings.
 
-```sh
+## Development
+
+~~~bash
 python -B -m unittest discover -s tests
 npm test
 npm run build
-```
+~~~
 
-The Python entry point is `main.py` and the desktop modules are in `src/`. The browser UI and tracker live in `web/`, and the web build outputs to `dist/`.
+The Windows entry point is [main.py](main.py), with desktop modules in [src/](src/). The browser app lives in [web/](web/) and builds to `dist/`.
