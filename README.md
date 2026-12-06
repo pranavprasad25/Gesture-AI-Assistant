@@ -6,7 +6,8 @@
   <p>
     <a href="#windows-app">Windows setup</a> ·
     <a href="#browser-practice">Browser setup</a> ·
-    <a href="#gesture-guide">Gesture guide</a>
+    <a href="#gesture-guide">Gesture guide</a> ·
+    <a href="#pinch-to-click">Pinch to click</a>
   </p>
   <a href="https://github.com/pranavprasad25/Gesture-AI-Assistant/actions/workflows/checks.yml">
     <img src="https://github.com/pranavprasad25/Gesture-AI-Assistant/actions/workflows/checks.yml/badge.svg?branch=main" alt="GitHub Actions checks">
@@ -45,7 +46,7 @@ py -3.13 -m venv .venv
 1. Pick **Pointer**, **Media**, or **Tools** in the on-screen guide. Use <kbd>1</kbd>, <kbd>2</kbd>, or <kbd>3</kbd> while the window has focus.
 2. The app starts paused. Check your camera view, then select **Enable actions** or press <kbd>Space</kbd>. If you need to switch webcams or tune the pointer, open **Calibrate**.
 3. Face one palm toward the camera. Hold a pose briefly to trigger its action, then release before repeating.
-4. Press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>P</kbd> to pause gestures while any Windows app has focus. The camera preview stays live. To resume, return to Gesture AI and select **Enable actions** or press <kbd>Space</kbd>.
+4. Press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>P</kbd> to pause gestures even when another Windows app has focus. The camera preview stays live. To resume, return to Gesture AI and select **Enable actions** or press <kbd>Space</kbd>.
 5. Press <kbd>Q</kbd> or <kbd>Esc</kbd> to quit while the app has focus. If Windows cannot register the global shortcut, the guide shows **Global pause unavailable**. You can still pause with <kbd>Space</kbd> in the app or move the physical mouse to a screen corner to trigger the fail-safe.
 
 Screenshots save to [screenshots/](screenshots/). The browser shortcut opens Chrome when it’s installed and falls back to your default browser.
@@ -61,13 +62,13 @@ Screenshots save to [screenshots/](screenshots/). The browser shortcut opens Chr
 
 1. Open **Calibrate** or press <kbd>S</kbd> while the window has focus. Gesture actions pause so you can adjust your setup.
 2. Use **<** and **>** to choose a numbered camera, then select **Preview**. If the selected camera cannot stream, the app attempts to restore the previous feed. Setup also opens automatically if the camera is unavailable on startup or disconnects.
-3. Point toward the four blue corners. Adjust **Reach** to fit how far you comfortably move your hand, **Sensitivity** to change how quickly the cursor follows, and **Click hold** to set how long you need to hold a peace sign.
+3. Point toward the four blue corners. Adjust **Reach** to fit how far you comfortably move your hand, **Sensitivity** to change how quickly the cursor follows, and **Click hold** to set how long you need to hold either click gesture.
 4. Turn on **Pinch to click** if you want an additional way to click. Select **Save & close** to keep your settings for the next launch. Select **Enable actions** when you’re ready.
 
 <details>
 <summary>See the calibration screen</summary>
 
-<img src="docs/previews/calibration.png" width="800" alt="Windows calibration screen with a numbered camera picker, a blue tracking area, and sliders for reach, sensitivity, and click hold">
+<img src="docs/previews/calibration.png" width="800" alt="Windows calibration screen with a blue reach guide, camera picker, sensitivity and hold-time sliders, and Pinch to click enabled">
 
 </details>
 
@@ -97,9 +98,9 @@ Open [localhost on port 4173](http://127.0.0.1:4173/) and choose **Start camera*
 | **Tools** | Open your palm and spread all five fingers | Save a desktop screenshot or camera frame |
 | **Tools** | Raise four fingers and tuck your thumb | Open Chrome on Windows or highlight the **Open Google** link in the browser |
 
-**Pinch to click** is off by default. Enable it in Windows **Calibrate** or in the browser’s **Pointer** guide. Aim at your target with your index finger, then bring your thumb and index fingertips together. The cursor stays in place during the hold. Open your fingertips and point again to repeat. The peace sign continues to work either way.
+### Live gesture feedback
 
-The matching command lights up in the gesture guide. When actions are enabled, the ring fills as you hold the pose. After a one-time action, the guide shows **Release to repeat**. If the gesture belongs to a different mode, the guide tells you which mode to use.
+The guide highlights the command that matches your pose. With actions enabled, its ring fills until the gesture triggers. For single actions such as clicks and snapshots, **Release to repeat** means the hold has completed. If the pose belongs to another mode, the guide tells you which mode to use.
 
 <details>
 <summary>See the hold indicator in the browser</summary>
@@ -108,7 +109,20 @@ The matching command lights up in the gesture guide. When actions are enabled, t
 
 </details>
 
-**Tracking tip.** Keep your wrist and fingertips in frame. If another app is using the webcam, close it and try **Preview** again.
+### Pinch to click
+
+Pinch-to-click is off by default. The peace sign works whether the option is on or off.
+
+| Where | How to enable it |
+| --- | --- |
+| **Windows** | Open **Calibrate**, turn on **Pinch to click**, and select **Save & close**. Return to **Pointer** and select **Enable actions**. |
+| **Browser** | Select **Pointer** and check **Pinch to click**. Your browser saves this preference when local storage is available. |
+
+1. Point at your target with your index finger.
+2. Touch your thumb and index fingertips while keeping the other fingers curled. The cursor holds its position as the ring fills, then clicks once.
+3. Separate your fingertips and point again to repeat. On Windows, the **Click hold** slider applies to both the pinch and peace sign.
+
+**Tracking tip.** Keep your wrist and fingertips in frame. If another app is using the webcam, close it and choose **Preview** on Windows or **Start camera** in the browser.
 
 <details>
 <summary>Camera settings and model files</summary>
@@ -119,12 +133,9 @@ The hand-tracking model is included in [models/](models/). Run `python scripts/d
 
 </details>
 
-## What changed
+## Performance
 
-- **Clearer controls.** The live guide shows the gestures for your selected mode, and the Windows app starts with actions paused.
-- **Fewer accidental triggers.** Clicks, screenshots, and media shortcuts fire once per hold. Re-entering the scroll pose starts from your current hand position.
-- **Less work per frame.** The Windows app tracks one hand at a lower default resolution and reuses its image buffers. The browser runs tracking in a Web Worker and skips frames when the tracker is busy.
-- **Simpler setup.** Speech recognition, text-to-speech, and ChatGPT dependencies were removed.
+The Windows app tracks one hand at **640 × 480** by default and reuses its image buffers. The browser runs tracking in a Web Worker and skips frames while the tracker is busy.
 
 In a 90-frame recorded test on one Windows machine, median tracking and display time went from **22.4 ms to 10.9 ms per frame** using each version’s default settings.
 
