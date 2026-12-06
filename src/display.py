@@ -23,6 +23,7 @@ _GREEN = (170, 225, 108)
 _MATCH = (78, 56, 32)
 _RING_TRACK = (122, 94, 62)
 _POSE_MODES = {pose: mode for mode, gestures in CONTROLS.items() for pose in gestures}
+_POSE_MODES["Pinch"] = "Pointer"
 _BUTTON = (95, 67, 41)
 _SLIDERS = (
     ("Reach", "reach", REACH_RANGE, 155),
@@ -99,6 +100,9 @@ class ControlPanel:
                         self._selected_camera = min(MAX_CAMERA_INDEX, self._selected_camera + 1)
                     elif 205 <= x <= 303:
                         self.camera_request = self._selected_camera
+                if 16 <= x <= 303 and 286 <= y <= 316:
+                    self._settings.pinch_click = not self._settings.pinch_click
+                    return
                 if 16 <= x <= 303 and 336 <= y <= 366:
                     self.save_requested = True
                     self.calibrating = False
@@ -148,6 +152,9 @@ class ControlPanel:
             corner = (round(width * margin), round(height * margin))
             opposite = (round(width * (1 - margin)), round(height * (1 - margin)))
             cv2.rectangle(preview, corner, opposite, _BLUE, 2, cv2.LINE_AA)
+            guidance = "Point toward the blue corners. Adjust Reach for comfort."
+            cv2.rectangle(preview, (0, height - 29), (width - 1, height - 1), _BACKGROUND, cv2.FILLED)
+            _text(preview, guidance, 12, height - 10, 0.40, _TEXT)
             for x in (corner[0], opposite[0]):
                 for y in (corner[1], opposite[1]):
                     cv2.circle(preview, (x, y), 6, _BLUE, cv2.FILLED, cv2.LINE_AA)
@@ -193,8 +200,9 @@ class ControlPanel:
             position = round(_SLIDER_LEFT + (_SLIDER_RIGHT - _SLIDER_LEFT) * progress)
             cv2.circle(panel, (position, line), 6, _BLUE, cv2.FILLED, cv2.LINE_AA)
 
-        _text(panel, "Point towards each blue corner.", 16, 299, 0.45)
-        _text(panel, "Adjust Reach until all four feel natural.", 16, 316, 0.43, _MUTED)
+        pinch_status = "On" if self._settings.pinch_click else "Off"
+        pinch_color = (123, 82, 46) if self._settings.pinch_click else _BUTTON
+        _button(panel, f"Pinch to click [{pinch_status}]", 16, 286, 303, 316, pinch_color)
         _button(panel, "Save & close", 16, 336, 303, 366)
         _text(panel, "Gesture actions stay paused in setup.", 16, 391, 0.43, _MUTED)
 
@@ -217,13 +225,15 @@ class ControlPanel:
         progress, latched = state.hold_feedback
         for index, (gesture, action) in enumerate(CONTROLS[state.mode].items()):
             y = 176 + index * 42
-            matched = pose == gesture
+            pinch_alternative = gesture == "Peace sign" and self._settings.pinch_click
+            matched = pose == gesture or (pinch_alternative and pose == "Pinch")
             if matched:
                 cv2.rectangle(panel, (12, y - 20), (307, y + 19), _MATCH, cv2.FILLED)
                 cv2.line(panel, (13, y - 18), (13, y + 17), _BLUE, 2, cv2.LINE_AA)
                 if state.enabled:
                     _hold_ring(panel, 282, y - 1, progress, latched)
-            _text(panel, _POSE_LABELS.get(gesture, gesture), 21, y, 0.51, _BLUE if matched else _TEXT)
+            description = "Peace sign or pinch" if pinch_alternative else _POSE_LABELS.get(gesture, gesture)
+            _text(panel, description, 21, y, 0.51, _BLUE if matched else _TEXT)
             _text(panel, action, 21, y + 15, 0.43, _TEXT if matched else _MUTED)
 
         pose_name = pose or ("No mapped gesture" if hand else "Waiting for a hand")

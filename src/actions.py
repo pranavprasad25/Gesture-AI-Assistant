@@ -10,11 +10,16 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 from shutil import which
+from typing import TYPE_CHECKING
 
 import pyautogui
 
 from src.desktop_settings import DEFAULT_CLICK_HOLD, DesktopSettings
+from src.gesture_recognizer import PinchDetector, recognize
 from src.mouse_controller import MouseController
+
+if TYPE_CHECKING:
+    from src.hand_tracker import HandResult
 
 CONTROLS = {
     "Pointer": {
@@ -32,6 +37,7 @@ CONTROLS = {
         "Four fingers": "Open Chrome",
     },
 }
+_CLICK_POSES = ("Peace sign", "Pinch")
 _MEDIA_KEYS = {"Fist": "playpause", "Thumb up": "volumeup", "Thumb down": "volumedown"}
 
 
@@ -60,10 +66,12 @@ class GestureHold:
         if pose != self._candidate:
             self._candidate = pose
             self._since = now
+        if pose == "Point" and self._fired == "Pinch":
+            self._fired = None
         delay = 0.22
         if pose == "Point":
             delay = 0.065
-        elif pose == "Peace sign":
+        elif pose in _CLICK_POSES:
             delay = click_hold
         elapsed = now - self._since
         self.progress = min(1.0, elapsed / delay) if pose is not None else 0.0
@@ -89,6 +97,7 @@ class ActionDispatcher:
         self.enabled = False
         self.status = ""
         self._hold = GestureHold()
+        self._pinch = PinchDetector()
         self._hand = None
         self._executor = ThreadPoolExecutor(max_workers=1)
         self._screenshot = None
@@ -101,7 +110,13 @@ class ActionDispatcher:
         self.mouse.reset_pointer()
         self.mouse.reset_scroll()
         self._hold.reset()
+        self._pinch.reset()
         self._hand = None
+
+    def recognize_pose(self, hand: HandResult | None) -> str | None:
+        if self.enabled and self.mode == "Pointer" and self._settings.pinch_click:
+            return recognize(hand, self._pinch, now=time.monotonic())
+        return recognize(hand)
 
     def configure(self, *, mode: str | None = None, enabled: bool | None = None) -> None:
         if mode is not None:
@@ -135,7 +150,8 @@ class ActionDispatcher:
             self.reset_tracking()
         if handedness is not None:
             self._hand = handedness
-        if pose not in CONTROLS[self.mode]:
+        pinch_enabled = pose == "Pinch" and self.mode == "Pointer" and self._settings.pinch_click
+        if pose not in CONTROLS[self.mode] and not pinch_enabled:
             pose = None
         command = self._hold.update(pose, time.monotonic(), click_hold=self._settings.click_hold)
         if pose != "Point":
@@ -154,7 +170,7 @@ class ActionDispatcher:
     def _execute(self, command: str, x: float, y: float, scroll_y: float) -> None:
         if command == "Point":
             self.mouse.move(x, y)
-        elif command == "Peace sign":
+        elif command in _CLICK_POSES:
             self.mouse.click()
             self.status = "Left click"
         elif command == "Three fingers":

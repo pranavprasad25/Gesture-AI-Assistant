@@ -15,7 +15,7 @@ class DesktopSettingsTests(unittest.TestCase):
     def test_save_load_preserves_calibration_and_selected_camera(self):
         with TemporaryDirectory() as folder:
             path = Path(folder) / "desktop" / "settings.json"
-            expected = DesktopSettings(camera_index=2, reach=0.58, sensitivity=0.62, click_hold=0.42)
+            expected = DesktopSettings(camera_index=2, reach=0.58, sensitivity=0.62, click_hold=0.42, pinch_click=True)
             expected.save(path)
             self.assertEqual(DesktopSettings.load(path), expected)
             self.assertEqual(list(path.parent.iterdir()), [path])
@@ -24,7 +24,7 @@ class DesktopSettingsTests(unittest.TestCase):
         with TemporaryDirectory() as folder:
             path = Path(folder) / "settings.json"
             path.write_text(
-                '{"camera_index": -2, "reach": 0, "sensitivity": 0.6, "click_hold": true}',
+                '{"camera_index": -2, "reach": 0, "sensitivity": 0.6, "click_hold": true, "pinch_click": "true"}',
                 encoding="utf-8",
             )
             self.assertEqual(DesktopSettings.load(path), DesktopSettings(sensitivity=0.6))

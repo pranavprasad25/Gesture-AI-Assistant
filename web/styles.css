@@ -87,6 +87,8 @@ h2 { font-size: 1.04rem; font-weight: 680; letter-spacing: -.018em; }
 .mode-picker button { border: 1px solid transparent; border-radius: 5px; background: transparent; color: var(--muted); padding: 8px 3px; font-size: .78rem; font-weight: 650; }
 .mode-picker button:hover { color: var(--text); }
 .mode-picker button[aria-pressed="true"] { color: #dceaff; background: #253953; border-color: #3f5b80; }
+.pinch-option { display: flex; align-items: center; gap: 8px; margin: 6px 19px 0; min-height: 32px; color: var(--muted); font-size: .78rem; cursor: pointer; }
+.pinch-option input { margin: 0; accent-color: var(--accent); }
 .gesture-list { list-style: none; padding: 0 19px; margin: 10px 0 auto; }
 .gesture-list li { display: grid; grid-template-columns: 43px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 78px; border-bottom: 1px solid #293548; }
 .gesture-list li:last-child { border-bottom: 0; }

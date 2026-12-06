@@ -14,7 +14,6 @@ from src.config import WINDOW_NAME
 from src.desktop_settings import DesktopSettings, settings_path
 from src.display import ControlPanel
 from src.fps_counter import FPSCounter
-from src.gesture_recognizer import recognize
 from src.hand_tracker import HandTracker
 from src.mouse_controller import MouseController
 from src.pause_hotkey import GlobalPauseHotkey
@@ -94,7 +93,6 @@ def main() -> int:
                     cv2.resizeWindow(WINDOW_NAME, width + panel.WIDTH, max(height, panel.MIN_HEIGHT))
 
                 hand = None
-                pose = None
                 if live:
                     failures = 0
                     if tracker is None:
@@ -102,12 +100,12 @@ def main() -> int:
                     # Keep the guide and cursor mapping in the same mirrored coordinates.
                     cv2.flip(frame, 1, dst=frame)
                     hand = tracker.process(frame)
-                    pose = recognize(hand) if hand else None
                     fps.tick()
 
                 # The shortcut may have arrived while the camera or tracker was working.
                 if hotkey.take_pause_request():
                     dispatcher.pause("Actions paused by global shortcut")
+                pose = dispatcher.recognize_pose(hand)
                 if hand:
                     tip = hand.landmarks[8]
                     dispatcher.update(

@@ -3,7 +3,8 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from src.actions import ActionDispatcher, GestureHold
-from src.gesture_recognizer import recognize
+from src.desktop_settings import DesktopSettings
+from src.gesture_recognizer import PinchDetector, recognize
 from src.mouse_controller import MouseController
 
 
@@ -52,6 +53,85 @@ class RecognitionTests(unittest.TestCase):
     def test_incomplete_and_unmapped_poses(self):
         self.assertIsNone(recognize(SimpleNamespace(landmarks=[])))
         self.assertIsNone(recognize(pose_points((0, 1, 0, 0))))
+
+
+class PinchTests(unittest.TestCase):
+    def setUp(self):
+        self.detector = PinchDetector()
+        self.point = pose_points((1, 0, 0, 0))
+        self.point.handedness = "Right"
+
+        def pinch(thumb_x):
+            hand = pose_points((1, 0, 0, 0))
+            hand.handedness = "Right"
+            hand.landmarks[8] = SimpleNamespace(x=42, y=39)
+            hand.landmarks[4] = SimpleNamespace(x=thumb_x, y=39)
+            return hand
+
+        self.closed = pinch(39)
+        self.near = pinch(37)
+        self.fist = pose_points((0, 0, 0, 0))
+        self.fist.handedness = "Right"
+        self.fist.landmarks[4] = self.fist.landmarks[8]
+        self.peace = pose_points((1, 1, 0, 0))
+        self.peace.handedness = "Right"
+
+    def test_pinch_requires_pointing_and_stays_closed_through_small_jitter(self):
+        self.assertNotEqual(recognize(self.closed), "Pinch")
+        self.assertNotEqual(recognize(self.closed, self.detector, now=0.0), "Pinch")
+        self.assertEqual(recognize(self.point, self.detector, now=0.1), "Point")
+        self.assertNotEqual(recognize(self.near, self.detector, now=0.15), "Pinch")
+        self.assertEqual(recognize(self.closed, self.detector, now=0.20), "Pinch")
+        self.assertEqual(recognize(self.near, self.detector, now=0.25), "Pinch")
+        self.assertEqual(recognize(self.point, self.detector, now=0.30), "Point")
+        self.assertNotEqual(recognize(self.near, self.detector, now=0.34), "Pinch")
+        self.assertEqual(recognize(self.closed, self.detector, now=0.38), "Pinch")
+
+    def test_hand_loss_hand_change_and_fist_disarm_pinch(self):
+        recognize(self.point, self.detector, now=0.0)
+        self.assertEqual(recognize(self.fist, self.detector, now=0.10), "Fist")
+        self.assertNotEqual(recognize(self.closed, self.detector, now=0.15), "Pinch")
+        recognize(self.point, self.detector, now=0.20)
+        self.assertIsNone(recognize(None, self.detector, now=0.22))
+        self.assertNotEqual(recognize(self.closed, self.detector, now=0.24), "Pinch")
+        recognize(self.point, self.detector, now=0.30)
+        self.closed.handedness = "Left"
+        self.assertNotEqual(recognize(self.closed, self.detector, now=0.35), "Pinch")
+        recognize(self.point, self.detector, now=0.4)
+        self.closed.handedness = "Right"
+        self.assertNotEqual(recognize(self.closed, self.detector, now=0.8), "Pinch")
+        self.assertEqual(recognize(self.peace, self.detector, now=0.84), "Peace sign")
+
+    @patch("src.actions.time.monotonic", side_effect=[0.0, 0.24, 0.30, 0.55, 0.64, 0.70, 0.95])
+    def test_optional_pinch_dispatch_clicks_once_without_moving_and_leaves_peace_available(self, _clock):
+        mouse = Mock()
+        settings = DesktopSettings()
+        dispatcher = ActionDispatcher(mouse, settings)
+        self.addCleanup(dispatcher.close)
+        dispatcher.configure(enabled=True)
+        dispatcher.update("Pinch", "Right")
+        dispatcher.update("Pinch", "Right")
+        mouse.click.assert_not_called()
+
+        settings.pinch_click = True
+        dispatcher.update("Pinch", "Right", 0.25, 0.75)
+        dispatcher.update("Pinch", "Right", 0.25, 0.75)
+        self.assertEqual(mouse.click.call_count, 1)
+        dispatcher.update("Pinch", "Right", 0.75, 0.25)
+        self.assertEqual(mouse.click.call_count, 1)
+        mouse.move.assert_not_called()
+
+        dispatcher.update("Peace sign", "Right")
+        dispatcher.update("Peace sign", "Right")
+        self.assertEqual(mouse.click.call_count, 2)
+
+    def test_an_open_point_rearms_a_pinch_click_after_one_sample(self):
+        hold = GestureHold()
+        hold.update("Pinch", 0.0)
+        self.assertEqual(hold.update("Pinch", 0.24), "Pinch")
+        self.assertIsNone(hold.update("Point", 0.27))
+        self.assertIsNone(hold.update("Pinch", 0.29))
+        self.assertEqual(hold.update("Pinch", 0.53), "Pinch")
 
 
 class ActionTests(unittest.TestCase):

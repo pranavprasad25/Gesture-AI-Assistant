@@ -62,7 +62,7 @@ Screenshots save to [screenshots/](screenshots/). The browser shortcut opens Chr
 1. Open **Calibrate** or press <kbd>S</kbd> while the window has focus. Gesture actions pause so you can adjust your setup.
 2. Use **<** and **>** to choose a numbered camera, then select **Preview**. If the selected camera cannot stream, the app attempts to restore the previous feed. Setup also opens automatically if the camera is unavailable on startup or disconnects.
 3. Point toward the four blue corners. Adjust **Reach** to fit how far you comfortably move your hand, **Sensitivity** to change how quickly the cursor follows, and **Click hold** to set how long you need to hold a peace sign.
-4. Select **Save & close**. Camera and calibration settings carry over to the next launch. Select **Enable actions** when you’re ready.
+4. Turn on **Pinch to click** if you want an additional way to click. Select **Save & close** to keep your settings for the next launch. Select **Enable actions** when you’re ready.
 
 <details>
 <summary>See the calibration screen</summary>
@@ -89,12 +89,15 @@ Open [localhost on port 4173](http://127.0.0.1:4173/) and choose **Start camera*
 | --- | --- | --- |
 | **Pointer** | Extend your index finger | Move the cursor |
 | **Pointer** | Make a peace sign with your index and middle fingers | Left-click once |
+| **Pointer** | Point first, then bring your thumb and index fingertips together and hold | Left-click once when **Pinch to click** is enabled |
 | **Pointer** | Raise your index, middle, and ring fingers, then move your hand vertically | Scroll up or down |
 | **Media** | Close your hand into a fist | Play or pause |
 | **Media** | Point only your thumb up | Increase volume |
 | **Media** | Point only your thumb down | Decrease volume |
 | **Tools** | Open your palm and spread all five fingers | Save a desktop screenshot or camera frame |
 | **Tools** | Raise four fingers and tuck your thumb | Open Chrome on Windows or highlight the **Open Google** link in the browser |
+
+**Pinch to click** is off by default. Enable it in Windows **Calibrate** or in the browser’s **Pointer** guide. Aim at your target with your index finger, then bring your thumb and index fingertips together. The cursor stays in place during the hold. Open your fingertips and point again to repeat. The peace sign continues to work either way.
 
 The matching command lights up in the gesture guide. When actions are enabled, the ring fills as you hold the pose. After a one-time action, the guide shows **Release to repeat**. If the gesture belongs to a different mode, the guide tells you which mode to use.
 

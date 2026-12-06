@@ -21,23 +21,70 @@ export const connections = [
   [15, 16], [13, 17], [17, 18], [18, 19], [19, 20], [17, 0],
 ];
 
-export function recognize(points, aspect = 1) {
-  if (points?.length !== 21) return null;
+const PINCH_CLOSE_RATIO = 0.23;
+const PINCH_RELEASE_RATIO = 0.36;
+
+export class PinchDetector {
+  constructor() {
+    this.reset();
+  }
+
+  reset() {
+    this.armed = false;
+    this.closed = false;
+    this.hand = null;
+    this.lastSample = null;
+  }
+
+  update(hand, timestamp, { pointing, usable, gap }) {
+    if (!usable || hand !== this.hand || (this.lastSample !== null && timestamp - this.lastSample > 350)) {
+      this.reset();
+    }
+    if (!usable) return false;
+    this.hand = hand;
+    this.lastSample = timestamp;
+
+    if (this.closed) {
+      if (gap < PINCH_RELEASE_RATIO) return true;
+      this.closed = false;
+      this.armed = false;
+    }
+    if (pointing && gap >= PINCH_RELEASE_RATIO) this.armed = true;
+    if (this.armed && gap <= PINCH_CLOSE_RATIO) this.closed = true;
+    return this.closed;
+  }
+}
+
+export function recognize(points, aspect = 1, { pinch, hand, timestamp = 0 } = {}) {
+  if (points?.length !== 21) {
+    pinch?.reset();
+    return null;
+  }
   const distance = (a, b) => Math.hypot((points[a].x - points[b].x) * aspect, points[a].y - points[b].y);
   const scale = distance(0, 9);
-  if (scale < 0.002) return null;
+  if (scale < 0.002) {
+    pinch?.reset();
+    return null;
+  }
 
   const [index, middle, ring, pinky] = [[5, 6, 8], [9, 10, 12], [13, 14, 16], [17, 18, 20]]
     .map(([base, joint, tip]) =>
       distance(tip, base) > 0.82 * (distance(tip, joint) + distance(joint, base)) &&
       distance(tip, 0) - distance(joint, 0) > scale * 0.12);
+  const pointing = index && !middle && !ring && !pinky;
+  if (pinch?.update(hand, timestamp, {
+    pointing,
+    usable: !middle && !ring && !pinky && distance(8, 0) - distance(5, 0) > scale * 0.05,
+    gap: distance(4, 8) / scale,
+  })) return 'Pinch';
+
   const thumbStraight = distance(4, 2) > 0.84 * (distance(4, 3) + distance(3, 2));
   const thumbToIndex = distance(4, 5);
   const thumbSpread = thumbStraight && thumbToIndex > scale * 0.4 &&
     thumbToIndex - distance(3, 5) > scale * 0.08;
 
+  if (pointing) return 'Point';
   if (index && !pinky) {
-    if (!middle && !ring) return 'Point';
     if (middle && !ring) return 'Peace sign';
     if (middle && ring) return 'Three fingers';
   }
@@ -76,6 +123,7 @@ export class GestureHold {
       this.candidate = pose;
       this.since = now;
     }
+    if (pose === 'Point' && this.fired === 'Pinch') this.fired = null;
     const delay = pose === 'Point' ? 65 : 220;
     const elapsed = now - this.since;
     this.progress = pose === null ? 0 : Math.min(1, elapsed / delay);

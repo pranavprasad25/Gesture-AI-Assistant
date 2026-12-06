@@ -1,5 +1,5 @@
 import { runCamera } from './camera.js';
-import { connections, GestureHold, modes, recognize } from './gestures.js';
+import { connections, GestureHold, modes, PinchDetector, recognize } from './gestures.js';
 
 const $ = (id) => document.getElementById(id);
 const video = $('preview');
@@ -12,6 +12,14 @@ const board = $('target-area');
 const cursor = $('virtual-cursor');
 const scrollArea = $('scroll-area');
 const hold = new GestureHold();
+const pinch = new PinchDetector();
+const pinchToggle = $('pinch-click');
+const pinchPreference = 'gesture-ai.pinch-click';
+try {
+  pinchToggle.checked = localStorage.getItem(pinchPreference) === 'true';
+} catch {
+  // The checkbox works for this session if local storage is unavailable.
+}
 const modeButtons = document.querySelectorAll('[data-mode]');
 const gestureList = $('gesture-list');
 const detectedPose = $('current-pose');
@@ -19,6 +27,7 @@ const holdHint = $('hold-hint');
 const poseModes = new Map(
   Object.entries(modes).flatMap(([key, gestures]) => gestures.map(({ pose }) => [pose, key])),
 );
+poseModes.set('Pinch', 'pointer');
 const targets = board.querySelectorAll('[data-target]');
 
 const help = {
@@ -50,7 +59,8 @@ function updatePose(pose, label, { hint = '', progress = null } = {}) {
   if (holdHint.textContent !== hint) holdHint.textContent = hint;
 
   // Mode switches replace the rows, so compare the actual row as well as its gesture.
-  const row = pose && Array.from(gestureList.children).find((item) => item.dataset.pose === pose);
+  const rowPose = pose === 'Pinch' ? 'Peace sign' : pose;
+  const row = rowPose && Array.from(gestureList.children).find((item) => item.dataset.pose === rowPose);
   if (row !== highlightedRow) {
     highlightedRow?.classList?.remove('matched', 'timing', 'complete');
     row?.classList?.add('matched');
@@ -65,6 +75,7 @@ function updatePose(pose, label, { hint = '', progress = null } = {}) {
 
 function resetControls() {
   hold.reset();
+  pinch.reset();
   lastHand = undefined;
   lastSample = -Infinity;
   ignoreBefore = performance.now();
@@ -81,7 +92,10 @@ function setMode(nextMode) {
     button.setAttribute('aria-pressed', selected);
     $(button.dataset.mode + '-panel').hidden = !selected;
   }
-  $('practice-help').textContent = help[mode];
+  $('pinch-option').hidden = mode !== 'pointer';
+  $('practice-help').textContent = mode === 'pointer' && pinchToggle.checked
+    ? 'Point at a target, then make a peace sign or pinch to click.'
+    : help[mode];
 
   const rows = modes[mode].map((gesture) => {
     const row = document.createElement('li');
@@ -94,7 +108,9 @@ function setMode(nextMode) {
     const name = document.createElement('strong');
     name.textContent = gesture.label;
     const instructions = document.createElement('small');
-    instructions.textContent = gesture.detail;
+    instructions.textContent = gesture.pose === 'Peace sign' && pinchToggle.checked
+      ? 'Make a peace sign, or point then touch thumb and index'
+      : gesture.detail;
     text.append(name, instructions);
     const tryButton = document.createElement('button');
     tryButton.type = 'button';
@@ -213,7 +229,10 @@ function processFrame({ points, hand, timestamp }) {
     sampleWindow = timestamp;
   }
   if (timestamp < ignoreBefore) return;
-  const pose = recognize(points, video.videoWidth / video.videoHeight);
+  const pose = recognize(points, video.videoWidth / video.videoHeight, {
+    pinch: !paused && mode === 'pointer' && pinchToggle.checked ? pinch : undefined,
+    hand, timestamp,
+  });
   const poseMode = poseModes.get(pose);
   const command = poseMode === mode ? pose : null;
   const label = pose || (points ? 'No mapped gesture' : 'Show one hand');
@@ -279,10 +298,13 @@ function perform(action, points, example = false) {
         drawPointer(clamp((.86 - points[8].x) / .72), clamp((points[8].y - .14) / .72));
       }
       break;
-    case 'Peace sign': {
+    case 'Peace sign':
+    case 'Pinch': {
       const target = pointerTarget() || (example ? targets[1] : null);
       if (target) target.click();
-      else feedback('Point at a target first, then make a peace sign.');
+      else feedback(pinchToggle.checked
+        ? 'Point at a target first, then make a peace sign or pinch.'
+        : 'Point at a target first, then make a peace sign.');
       break;
     }
     case 'Three fingers': {
@@ -400,6 +422,16 @@ $('demo').addEventListener('click', () => {
 });
 
 for (const button of modeButtons) button.addEventListener('click', () => setMode(button.dataset.mode));
+
+pinchToggle.addEventListener('change', () => {
+  try {
+    localStorage.setItem(pinchPreference, String(pinchToggle.checked));
+  } catch {
+    // Keep the current selection even if storage is unavailable.
+  }
+  setMode(mode);
+  feedback(pinchToggle.checked ? 'Pinch to click enabled. Point first, then pinch and hold.' : 'Pinch to click turned off.');
+});
 
 for (const target of targets) {
   target.addEventListener('click', () => {

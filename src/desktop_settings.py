@@ -33,6 +33,7 @@ class DesktopSettings:
     reach: float = 0.72
     sensitivity: float = 0.45
     click_hold: float = DEFAULT_CLICK_HOLD
+    pinch_click: bool = False
 
     @classmethod
     def load(cls, path: Path) -> DesktopSettings:
@@ -47,6 +48,8 @@ class DesktopSettings:
         if not isinstance(saved, dict):
             return defaults
 
+        if type(saved.get("pinch_click")) is bool:
+            defaults.pinch_click = saved["pinch_click"]
         index = saved.get("camera_index")
         if type(index) is int and 0 <= index <= MAX_CAMERA_INDEX:
             defaults.camera_index = index
