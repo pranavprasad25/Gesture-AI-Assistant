@@ -16,6 +16,7 @@ from shutil import which
 from typing import TYPE_CHECKING
 
 import pyautogui
+from PIL import Image, ImageGrab
 
 from src.command_wheel import Shortcut
 from src.desktop_settings import DEFAULT_CLICK_HOLD, DesktopSettings, settings_path
@@ -160,6 +161,13 @@ class ActionDispatcher:
         except Exception as error:
             self.status = f"Action failed: {error}"
 
+    def request_screenshot(self, annotation: Image.Image | None = None) -> None:
+        if self._screenshot is not None:
+            return
+        self._screenshot = self._executor.submit(save_screenshot, annotation)
+        self._saving_annotation = annotation is not None
+        self.status = "Saving annotated screenshot..." if self._saving_annotation else "Saving screenshot..."
+
     def update(
         self, pose: str | None, handedness: str | None, x: float = 0.0, y: float = 0.0,
         scroll_y: float = 0.0,
@@ -179,7 +187,7 @@ class ActionDispatcher:
                 message = f"Screenshot failed: {error}"
                 logger.warning("%s", message)
             self._screenshot = None
-            if self.enabled:
+            if self.enabled or self._saving_annotation:
                 self.status = message
 
         if not self.enabled:
@@ -217,9 +225,7 @@ class ActionDispatcher:
             pyautogui.press(_MEDIA_KEYS[command])
             self.status = CONTROLS["Media"][command]
         elif command == "Open palm":
-            if self._screenshot is None:
-                self._screenshot = self._executor.submit(save_screenshot)
-                self.status = "Saving screenshot..."
+            self.request_screenshot()
         elif command == "Four fingers":
             self.status = open_browser()
         elif command == "Study setup":
@@ -232,13 +238,19 @@ class ActionDispatcher:
         self._executor.shutdown()
 
 
-def save_screenshot() -> Path:
+def save_screenshot(annotation: Image.Image | None = None) -> Path:
     root = settings_path().parent if getattr(sys, "frozen", False) else Path()
     directory = root / "screenshots"
     directory.mkdir(parents=True, exist_ok=True)
-    filename = datetime.now().strftime("screenshot_%Y%m%d_%H%M%S_%f.png")
+    prefix = "air_ink" if annotation is not None else "screenshot"
+    filename = datetime.now().strftime(f"{prefix}_%Y%m%d_%H%M%S_%f.png")
     path = directory / filename
-    pyautogui.screenshot().save(path)
+    if annotation is None:
+        pyautogui.screenshot().save(path)
+    else:
+        screenshot = ImageGrab.grab(include_layered_windows=False).convert("RGBA")
+        screenshot.alpha_composite(annotation)
+        screenshot.convert("RGB").save(path)
     return path
 
 

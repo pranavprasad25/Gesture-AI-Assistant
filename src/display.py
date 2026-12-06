@@ -8,6 +8,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 from src.actions import CONTROLS, ActionDispatcher
+from src.air_ink import AirInk
 from src.desktop_settings import (
     CLICK_HOLD_RANGE, MAX_CAMERA_INDEX, REACH_RANGE, SENSITIVITY_RANGE, DesktopSettings,
 )
@@ -94,7 +95,7 @@ def _name_image(name: str) -> np.ndarray:
 
 class ControlPanel:
     WIDTH = 320
-    MIN_HEIGHT = 567
+    MIN_HEIGHT = 589
 
     def __init__(self, dispatcher: ActionDispatcher, settings: DesktopSettings) -> None:
         self._dispatcher = dispatcher
@@ -112,6 +113,9 @@ class ControlPanel:
         self.face_request = None
         self.studio = GestureStudio(settings.gesture_bindings)
         self.studio_open = False
+        self.ink = AirInk(dispatcher.mouse.screen_size)
+        self.ink_open = False
+        self.ink_available = True
         self.motion_hint = ""
         self._selected_camera = settings.camera_index
 
@@ -126,14 +130,26 @@ class ControlPanel:
             self._dispatcher.configure(enabled=not self._dispatcher.enabled)
 
     def toggle_studio(self) -> None:
-        if self.calibrating:
+        if self.calibrating or self.ink_open:
             return
         self.studio_open = not self.studio_open
         self.studio.select(self.studio.slot)
         self._dispatcher.pause("Actions paused for Gesture Studio" if self.studio_open else "Actions paused")
 
+    def toggle_ink(self) -> None:
+        if self.calibrating or self.studio_open or not self.ink_available:
+            return
+        self.ink_open = not self.ink_open
+        if self.ink_open:
+            self.ink.clear()
+        self._dispatcher.pause("Actions paused")
+
     def on_click(self, event, x, y, flags, *_args) -> None:
         x -= self._camera_width
+        if self.ink_open:
+            if event == cv2.EVENT_LBUTTONUP:
+                self._click_ink(x, y)
+            return
         if self.studio_open:
             if event == cv2.EVENT_LBUTTONUP:
                 self._click_studio(x, y)
@@ -176,6 +192,30 @@ class ControlPanel:
                     break
         if 16 <= x <= 153 and 526 <= y <= 555:
             self.toggle_studio()
+        elif 162 <= x <= 303 and 526 <= y <= 555:
+            self.toggle_ink()
+
+    def _click_ink(self, x: int, y: int) -> None:
+        if not 16 <= x <= 303:
+            return
+        if 56 <= y <= 85:
+            self.toggle_actions()
+        elif 112 <= y <= 141:
+            if x <= 153:
+                self.ink.set_tool("Pen")
+            elif x >= 162:
+                self.ink.set_tool("Laser")
+        elif 251 <= y <= 280:
+            if x <= 100:
+                self.ink.undo()
+            elif 110 <= x <= 199:
+                self.ink.clear()
+            elif x >= 209:
+                image = self.ink.snapshot()
+                if image is not None:
+                    self._dispatcher.request_screenshot(image)
+        elif 332 <= y <= 361:
+            self.toggle_ink()
 
     def _click_studio(self, x: int, y: int) -> None:
         if 16 <= x < 304 and 65 <= y <= 94:
@@ -256,7 +296,9 @@ class ControlPanel:
 
         panel = image[:, width:]
         panel[:] = _BACKGROUND
-        if self.studio_open:
+        if self.ink_open:
+            self._draw_ink(panel)
+        elif self.studio_open:
             self._draw_studio(panel)
         elif self.calibrating:
             self._draw_calibration(panel, camera_index)
@@ -264,9 +306,29 @@ class ControlPanel:
             self._draw_controls(panel, hand, pose, fps, global_pause)
             self._draw_face_memory(panel)
             _button(panel, "Gesture Studio [T]", 16, 526, 153, 555)
+            _button(panel, "Air Ink [I]" if self.ink_available else "Air Ink unavailable", 162, 526, 303, 555)
             if self._dispatcher.study_label:
-                _text(panel, self._dispatcher.study_label, 165, 546, 0.43, _GREEN)
+                _text(panel, self._dispatcher.study_label, 16, 577, 0.43, _GREEN)
         return image
+
+    def _draw_ink(self, panel) -> None:
+        enabled = self._dispatcher.enabled
+        _text(panel, "Air Ink", 16, 28, 0.7, thickness=2)
+        _button(panel, "Pause actions [Space]" if enabled else "Enable actions [Space]", 16, 56, 303, 85)
+        for tool, left in (("Pen", 16), ("Laser", 162)):
+            _button(panel, tool, left, 112, left + 137, 141, _MATCH if self.ink.tool == tool else _BUTTON)
+        for index, line in enumerate((
+            "Move to your slides after enabling actions.",
+            "Point, then pinch to draw. Release to lift.",
+            "Swipe with an open palm to change slides.",
+            "Thumb up swaps tools. Peace sign undoes.",
+            "Hold four fingers to save a screenshot.",
+        )):
+            _text(panel, line, 16, 163 + index * 17, 0.39, _MUTED)
+        for label, left, right in (("Undo", 16, 100), ("Clear", 110, 199), ("Save PNG", 209, 303)):
+            _button(panel, label, left, 251, right, 280)
+        _text(panel, self._dispatcher.status[:38], 16, 308, 0.40, _BLUE)
+        _button(panel, "Done [I]", 16, 332, 303, 361)
 
     def _draw_studio(self, panel) -> None:
         studio = self.studio

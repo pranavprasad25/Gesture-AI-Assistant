@@ -148,7 +148,8 @@ def main() -> int:
 
                 hand = None
                 was_capturing = faces.capturing
-                enrollment = faces.update(frame if live and not panel.calibrating and not panel.studio_open else None)
+                setup_open = panel.calibrating or panel.studio_open or panel.ink_open
+                enrollment = faces.update(frame if live and not setup_open else None)
                 if faces.capturing and not was_capturing:
                     dispatcher.pause("Actions paused for face capture")
                 panel.face_enabled = faces.enabled
@@ -182,26 +183,33 @@ def main() -> int:
                     panel.studio.update(hand, pose, max(width, height), now)
                 learned_control, learned_shortcut = learned.update(
                     hand, pose, max(width, height), now,
-                    available=dispatcher.enabled and dispatcher.mode == "Pointer" and wheel.view is None,
+                    available=dispatcher.enabled and dispatcher.mode == "Pointer" and not panel.ink_open
+                    and wheel.view is None,
                 )
                 panel.motion_hint = learned.message
                 consumed, shortcut = wheel.update(
                     hand, pose, now,
-                    available=wheel_available and dispatcher.enabled and dispatcher.mode != "Tools" and not learned_control,
+                    available=wheel_available and dispatcher.enabled and dispatcher.mode != "Tools"
+                    and not learned_control and not panel.ink_open,
                 )
                 try:
-                    overlay.render_wheel(wheel.view)
+                    if panel.ink_open:
+                        panel.ink.update(hand, (width, height), dispatcher.mouse, dispatcher, now)
+                        overlay.render_ink(panel.ink, visible=dispatcher.enabled)
+                    else:
+                        overlay.render_wheel(wheel.view)
                 except (OSError, TclError, ValueError) as error:
-                    logger.warning("Could not show command wheel: %s", error)
+                    logger.warning("Could not show the desktop overlay: %s", error)
                     overlay.close()
                     wheel.reset()
                     wheel_available = False
-                    dispatcher.pause("Wheel unavailable. Actions paused.")
+                    panel.ink_available = panel.ink_open = False
+                    dispatcher.pause("Overlay unavailable. Actions paused.")
                 if shortcut is not None:
                     dispatcher.run_shortcut(shortcut, wheel.target)
                 if learned_shortcut is not None:
                     dispatcher.run_shortcut(learned_shortcut, learned.target)
-                if hand and not consumed and not learned_control:
+                if hand and not consumed and not learned_control and not panel.ink_open:
                     tip = hand.landmarks[8]
                     dispatcher.update(
                         pose, hand.handedness, tip.x / width, tip.y / height, hand.landmarks[0].y / height,
@@ -218,7 +226,12 @@ def main() -> int:
                 if key in (ord("q"), ord("Q"), 27) or cv2.getWindowProperty(WINDOW_NAME, cv2.WND_PROP_VISIBLE) < 1:
                     return 0
                 if not panel.calibrating:
-                    if key in (ord("t"), ord("T")):
+                    if key in (ord("i"), ord("I")):
+                        panel.toggle_ink()
+                    elif panel.ink_open:
+                        if key == ord(" "):
+                            panel.toggle_actions()
+                    elif key in (ord("t"), ord("T")):
                         panel.toggle_studio()
                     elif panel.studio_open:
                         continue

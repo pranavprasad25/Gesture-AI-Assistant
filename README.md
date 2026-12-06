@@ -86,6 +86,12 @@ Open **Gesture Studio** or press **T** in the app. Pick one of three slots, reco
 
 To run a saved shortcut, enable actions in **Pointer**, hold four fingers, then point and draw your motion. Lower your hand to finish. An unclear match leaves the shortcut idle. Switching windows cancels the attempt.
 
+#### Air Ink for presentations
+
+Open **Air Ink** or press **I**, enable actions, then switch to your slides. In **Pen**, point and pinch to draw across the primary display. Release to lift the pen. **Laser** shows a movable pointer, and a held thumb up switches between tools. Swipe left with an open palm for the next slide or right for the previous slide in apps that respond to Page Down and Page Up.
+
+Hold a peace sign to undo the last stroke. Hold four fingers or select **Save PNG** to capture the desktop with your ink as a screenshot. **Ctrl+Alt+P** hides the overlay and pauses gestures. Resume in Gesture AI to continue the annotation.
+
 #### Camera and cursor calibration
 
 1. Open **Calibrate** or press <kbd>S</kbd> while the window has focus. Gesture actions pause so you can adjust your setup.

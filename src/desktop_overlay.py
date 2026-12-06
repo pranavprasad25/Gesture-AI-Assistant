@@ -75,6 +75,7 @@ class DesktopOverlay:
         self._window = None
         self._visible = False
         self._last_wheel = None
+        self._last_ink = None
 
     def show_image(self, image: Image.Image, origin: tuple[int, int] = (0, 0)) -> None:
         if sys.platform != "win32":
@@ -132,6 +133,7 @@ class DesktopOverlay:
             _windows_api()[0].ShowWindow(self._window, 0)
             self._visible = False
         self._last_wheel = None
+        self._last_ink = None
 
     def close(self) -> None:
         if self._window is not None:
@@ -139,8 +141,24 @@ class DesktopOverlay:
             self._window = None
         self._visible = False
         self._last_wheel = None
+        self._last_ink = None
+
+    def render_ink(self, ink, *, visible: bool) -> None:
+        if not visible:
+            self.hide()
+            return
+        key = ink.revision
+        if key != self._last_ink:
+            surface = ink.surface()
+            if surface is None:
+                self.hide()
+            else:
+                self.show_image(*surface)
+            self._last_ink = key
+        self._last_wheel = None
 
     def render_wheel(self, view) -> None:
+        self._last_ink = None
         if view is None:
             self.hide()
             return

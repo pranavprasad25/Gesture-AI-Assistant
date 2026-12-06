@@ -23,15 +23,21 @@ class MouseController:
     def reset_scroll(self) -> None:
         self._scroll_anchor = None
 
-    def move(self, x: float, y: float) -> None:
+    @property
+    def screen_size(self) -> tuple[int, int]:
+        return self._width, self._height
+
+    def target(self, x: float, y: float) -> tuple[float, float]:
         margin = (1 - self._settings.reach) / 2
 
         def screen_position(value: float, size: int) -> float:
             # Leave the screen corners available for PyAutoGUI's manual fail-safe.
             return 2 + max(0, min(1, (value - margin) / (1 - 2 * margin))) * (size - 5)
 
-        target_x = screen_position(x, self._width)
-        target_y = screen_position(y, self._height)
+        return screen_position(x, self._width), screen_position(y, self._height)
+
+    def move(self, x: float, y: float) -> None:
+        target_x, target_y = self.target(x, y)
         if self._cursor is None:
             self._cursor = pyautogui.position()
         previous_x, previous_y = self._cursor
