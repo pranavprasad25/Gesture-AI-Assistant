@@ -92,6 +92,12 @@ Open **Air Ink** or press **I**, enable actions, then switch to your slides. In 
 
 Hold a peace sign to undo the last stroke. Hold four fingers or select **Save PNG** to capture the desktop with your ink as a screenshot. **Ctrl+Alt+P** hides the overlay and pauses gestures. Resume in Gesture AI to continue the annotation.
 
+#### Pass the Controls
+
+Select **Pass Controls** or press **H**. With one clear face in view, hold a thumbs-up and release it when the panel asks. The app pauses when the operator steps out of view or another face joins. A guest can take a turn without entering a name.
+
+Remembered people can select **Save my controls** to keep their mode, reach, sensitivity, click timing, and pinch preference. Gesture AI loads those settings on their next turn. **End handoff** restores the shared settings and pauses actions.
+
 #### Camera and cursor calibration
 
 1. Open **Calibrate** or press <kbd>S</kbd> while the window has focus. Gesture actions pause so you can adjust your setup.

@@ -95,7 +95,7 @@ def _name_image(name: str) -> np.ndarray:
 
 class ControlPanel:
     WIDTH = 320
-    MIN_HEIGHT = 589
+    MIN_HEIGHT = 650
 
     def __init__(self, dispatcher: ActionDispatcher, settings: DesktopSettings) -> None:
         self._dispatcher = dispatcher
@@ -116,6 +116,7 @@ class ControlPanel:
         self.ink = AirInk(dispatcher.mouse.screen_size)
         self.ink_open = False
         self.ink_available = True
+        self.handoff = None
         self.motion_hint = ""
         self._selected_camera = settings.camera_index
 
@@ -127,6 +128,9 @@ class ControlPanel:
 
     def toggle_actions(self) -> None:
         if self.camera_live and not self.calibrating and not self.studio_open and self.face_view.action is not FaceAction.CANCEL:
+            if self.handoff and self.handoff.enabled and not self._dispatcher.enabled:
+                self._dispatcher.status = "Hold thumbs up to take controls"
+                return
             self._dispatcher.configure(enabled=not self._dispatcher.enabled)
 
     def toggle_studio(self) -> None:
@@ -194,6 +198,11 @@ class ControlPanel:
             self.toggle_studio()
         elif 162 <= x <= 303 and 526 <= y <= 555:
             self.toggle_ink()
+        if self.handoff and 566 <= y <= 595:
+            if 16 <= x <= 153:
+                self.handoff.toggle()
+            elif 162 <= x <= 303 and self.handoff.can_save:
+                self.handoff.save_controls()
 
     def _click_ink(self, x: int, y: int) -> None:
         if not 16 <= x <= 303:
@@ -307,14 +316,23 @@ class ControlPanel:
             self._draw_face_memory(panel)
             _button(panel, "Gesture Studio [T]", 16, 526, 153, 555)
             _button(panel, "Air Ink [I]" if self.ink_available else "Air Ink unavailable", 162, 526, 303, 555)
+            if self.handoff:
+                label = "End handoff [H]" if self.handoff.enabled else "Pass Controls [H]"
+                _button(panel, label, 16, 566, 153, 595)
+                if self.handoff.can_save:
+                    _button(panel, "Save my controls", 162, 566, 303, 595)
+                _text(panel, self.handoff.message, 16, 615, 0.42, _BLUE)
             if self._dispatcher.study_label:
-                _text(panel, self._dispatcher.study_label, 16, 577, 0.43, _GREEN)
+                _text(panel, self._dispatcher.study_label, 16, 637, 0.43, _GREEN)
         return image
 
     def _draw_ink(self, panel) -> None:
         enabled = self._dispatcher.enabled
         _text(panel, "Air Ink", 16, 28, 0.7, thickness=2)
-        _button(panel, "Pause actions [Space]" if enabled else "Enable actions [Space]", 16, 56, 303, 85)
+        label = "Pause actions [Space]" if enabled else "Enable actions [Space]"
+        if not enabled and self.handoff and self.handoff.enabled:
+            label = "Hold thumbs up to take controls"
+        _button(panel, label, 16, 56, 303, 85)
         for tool, left in (("Pen", 16), ("Laser", 162)):
             _button(panel, tool, left, 112, left + 137, 141, _MATCH if self.ink.tool == tool else _BUTTON)
         for index, line in enumerate((
@@ -329,6 +347,8 @@ class ControlPanel:
             _button(panel, label, left, 251, right, 280)
         _text(panel, self._dispatcher.status[:38], 16, 308, 0.40, _BLUE)
         _button(panel, "Done [I]", 16, 332, 303, 361)
+        if self.handoff and self.handoff.enabled:
+            _text(panel, self.handoff.message, 16, 385, 0.42, _BLUE)
 
     def _draw_studio(self, panel) -> None:
         studio = self.studio
@@ -397,7 +417,10 @@ class ControlPanel:
         if self.face_view.action is FaceAction.CANCEL:
             _button(panel, "Paused for face capture", 16, 58, 204, 87, (54, 43, 33))
         elif self.camera_live:
-            _button(panel, "Pause actions [Space]" if state.enabled else "Enable actions [Space]", 16, 58, 204, 87)
+            label = "Pause actions [Space]" if state.enabled else "Enable actions [Space]"
+            if not state.enabled and self.handoff and self.handoff.enabled:
+                label = "Thumbs up to take over"
+            _button(panel, label, 16, 58, 204, 87)
         else:
             _button(panel, "Camera required", 16, 58, 204, 87, (54, 43, 33))
         _button(panel, "Calibrate", 213, 58, 303, 87)

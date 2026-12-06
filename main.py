@@ -16,6 +16,7 @@ from src.actions import CONTROLS, ActionDispatcher
 from src.camera import DesktopCamera
 from src.command_wheel import CommandWheel
 from src.config import WINDOW_NAME
+from src.control_handoff import ControlHandoff
 from src.desktop_overlay import DesktopOverlay
 from src.desktop_settings import DesktopSettings, settings_path
 from src.display import ControlPanel
@@ -32,7 +33,7 @@ logger = logging.getLogger(__name__)
 
 
 def _handle_face_request(
-    action: FaceAction, faces: FaceMemory, dispatcher: ActionDispatcher, settings: DesktopSettings, path: Path,
+    action: FaceAction, faces: FaceMemory, dispatcher: ActionDispatcher, handoff: ControlHandoff, path: Path,
 ) -> None:
     if action is FaceAction.REMEMBER:
         if faces.start_capture():
@@ -50,10 +51,13 @@ def _handle_face_request(
     elif action is FaceAction.RETRY:
         faces.set_enabled(True)
     elif action in (FaceAction.ENABLE, FaceAction.DISABLE):
+        settings = handoff.settings
         settings.face_recognition = action is FaceAction.ENABLE
         faces.set_enabled(settings.face_recognition)
+        if not faces.enabled and handoff.enabled:
+            dispatcher.pause("Face recognition is off")
         try:
-            settings.save(path)
+            handoff.global_settings().save(path)
         except OSError as error:
             logger.warning("Could not save face recognition preference: %s", error)
             dispatcher.pause("Face setting applied for this session")
@@ -83,6 +87,7 @@ def main() -> int:
         panel.camera_request = settings.camera_index
 
         profiles = FaceProfiles(path.with_name("faces-sface.sqlite3"))
+        handoff = panel.handoff = ControlHandoff(settings, dispatcher, profiles)
         with GlobalPauseHotkey() as hotkey, ExitStack() as tracking, closing(
             FaceMemory(profiles, settings.face_recognition),
         ) as faces:
@@ -108,12 +113,14 @@ def main() -> int:
                     action, panel.face_request = panel.face_request, None
                     overlay.hide()
                     wheel.reset()
-                    _handle_face_request(action, faces, dispatcher, settings, path)
+                    _handle_face_request(action, faces, dispatcher, handoff, path)
 
                 if panel.save_requested:
                     panel.save_requested = False
                     try:
-                        settings.save(path)
+                        if handoff.enabled and not panel.studio_open:
+                            handoff.save_controls()
+                        handoff.global_settings().save(path)
                     except OSError as error:
                         logger.warning("Could not save desktop settings: %s", error)
                         dispatcher.pause("Settings applied. Could not save.")
@@ -149,7 +156,10 @@ def main() -> int:
                 hand = None
                 was_capturing = faces.capturing
                 setup_open = panel.calibrating or panel.studio_open or panel.ink_open
-                enrollment = faces.update(frame if live and not setup_open else None)
+                enrollment = faces.update(
+                    frame if live and (not setup_open or handoff.enabled) else None,
+                    auto_prompt=not handoff.enabled and not setup_open,
+                )
                 if faces.capturing and not was_capturing:
                     dispatcher.pause("Actions paused for face capture")
                 panel.face_enabled = faces.enabled
@@ -179,22 +189,27 @@ def main() -> int:
                     dispatcher.pause("Actions paused by global shortcut")
                 pose = dispatcher.recognize_pose(hand)
                 now = time.monotonic()
+                handoff_control = handoff.update(
+                    faces.presence, hand.handedness if hand else None, pose, now,
+                    available=live and not panel.calibrating and not panel.studio_open and not faces.capturing,
+                )
                 if panel.studio_open:
                     panel.studio.update(hand, pose, max(width, height), now)
                 learned_control, learned_shortcut = learned.update(
                     hand, pose, max(width, height), now,
                     available=dispatcher.enabled and dispatcher.mode == "Pointer" and not panel.ink_open
-                    and wheel.view is None,
+                    and not handoff_control and wheel.view is None,
                 )
                 panel.motion_hint = learned.message
                 consumed, shortcut = wheel.update(
                     hand, pose, now,
                     available=wheel_available and dispatcher.enabled and dispatcher.mode != "Tools"
-                    and not learned_control and not panel.ink_open,
+                    and not learned_control and not handoff_control and not panel.ink_open,
                 )
                 try:
                     if panel.ink_open:
-                        panel.ink.update(hand, (width, height), dispatcher.mouse, dispatcher, now)
+                        panel.ink.update(None if handoff_control else hand, (width, height), dispatcher.mouse,
+                                         dispatcher, now)
                         overlay.render_ink(panel.ink, visible=dispatcher.enabled)
                     else:
                         overlay.render_wheel(wheel.view)
@@ -209,7 +224,7 @@ def main() -> int:
                     dispatcher.run_shortcut(shortcut, wheel.target)
                 if learned_shortcut is not None:
                     dispatcher.run_shortcut(learned_shortcut, learned.target)
-                if hand and not consumed and not learned_control and not panel.ink_open:
+                if hand and not consumed and not learned_control and not handoff_control and not panel.ink_open:
                     tip = hand.landmarks[8]
                     dispatcher.update(
                         pose, hand.handedness, tip.x / width, tip.y / height, hand.landmarks[0].y / height,
@@ -226,7 +241,9 @@ def main() -> int:
                 if key in (ord("q"), ord("Q"), 27) or cv2.getWindowProperty(WINDOW_NAME, cv2.WND_PROP_VISIBLE) < 1:
                     return 0
                 if not panel.calibrating:
-                    if key in (ord("i"), ord("I")):
+                    if key in (ord("h"), ord("H")) and not panel.studio_open:
+                        handoff.toggle()
+                    elif key in (ord("i"), ord("I")):
                         panel.toggle_ink()
                     elif panel.ink_open:
                         if key == ord(" "):

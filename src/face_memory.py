@@ -47,6 +47,13 @@ class FaceSample:
 
 
 @dataclass(frozen=True)
+class FacePresence:
+    embedding: np.ndarray
+    profile_id: int | None = None
+    name: str | None = None
+
+
+@dataclass(frozen=True)
 class FaceScan:
     status: str
     hint: str
@@ -125,6 +132,7 @@ class FaceMemory:
         self._valid_after = time.monotonic()
         self._last_scan_at = None
         self._last_sample = None
+        self.presence = None
         self._candidate_id = None
         self._candidate_frames = 0
         self._unknown_since = None
@@ -158,7 +166,7 @@ class FaceMemory:
         self._last_saved_at = now
         self.view = FaceView("Capturing face", "Look ahead, then turn slightly.", FaceAction.CANCEL)
 
-    def update(self, frame: np.ndarray | None) -> FaceEnrollment | None:
+    def update(self, frame: np.ndarray | None, *, auto_prompt: bool = True) -> FaceEnrollment | None:
         if not self.enabled:
             return None
         if frame is None:
@@ -184,7 +192,7 @@ class FaceMemory:
                 try:
                     scan, profile = pending.result()
                     if now - self._submitted_at <= _FRESH_FOR:
-                        enrollment = self._observe(scan, profile, self._submitted_at)
+                        enrollment = self._observe(scan, profile, self._submitted_at, auto_prompt=auto_prompt)
                 except (OSError, ValueError, TypeError, sqlite3.Error, cv2.error) as error:
                     logger.warning("Face recognition could not run: %s", error)
                     self.reset()
@@ -206,9 +214,11 @@ class FaceMemory:
 
     def _observe(
         self, scan: FaceScan, profile: FaceProfile | None, captured_at: float,
+        *, auto_prompt: bool = True,
     ) -> FaceEnrollment | None:
         self._last_scan_at = captured_at
         previous_sample, self._last_sample = self._last_sample, scan.sample
+        self.presence = None
         if self.capturing:
             if captured_at < self._capture_started:
                 return None
@@ -225,17 +235,26 @@ class FaceMemory:
                 self._unknown_since = None
                 self.view = FaceView(scan.status, scan.hint)
             else:
-                self._observe_unknown(scan.sample, same_face, captured_at)
+                self.presence = FacePresence(scan.sample.embedding)
+                self._observe_unknown(scan.sample, same_face, captured_at, auto_prompt)
             return None
 
         self._unknown_since = None
         self._candidate_frames = self._candidate_frames + 1 if same_face and self._candidate_id == profile.id else 1
         self._candidate_id = profile.id
-        self.view = (FaceView("Person recognized", name=profile.name) if self._candidate_frames >= _MATCH_FRAMES
-                     else FaceView("Checking face", "Hold still for a moment."))
+        if self._candidate_frames >= _MATCH_FRAMES:
+            self.presence = FacePresence(scan.sample.embedding, profile.id, profile.name)
+            self.view = FaceView("Person recognized", name=profile.name)
+        else:
+            self.presence = FacePresence(scan.sample.embedding)
+            self.view = FaceView("Checking face", "Hold still for a moment.")
         return None
 
-    def _observe_unknown(self, sample: FaceSample, same_face: bool, captured_at: float) -> None:
+    def _observe_unknown(self, sample: FaceSample, same_face: bool, captured_at: float, auto_prompt: bool) -> None:
+        if not auto_prompt:
+            self._unknown_since = None
+            self.view = FaceView("Unknown person", "Select Remember face to add a name.", FaceAction.REMEMBER)
+            return
         if not same_face or self._unknown_since is None:
             self._unknown_since = captured_at
         prompted = any(float(previous @ sample.embedding) >= MIN_SIMILARITY for previous in self._previous_prompts)

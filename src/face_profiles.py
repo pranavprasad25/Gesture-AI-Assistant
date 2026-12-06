@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
+import json
 from pathlib import Path
 import sqlite3
 import unicodedata
@@ -46,12 +47,19 @@ class FaceProfiles:
     def _connect(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with closing(sqlite3.connect(self.path, timeout=0.2)) as db, db:
+            db.execute("PRAGMA foreign_keys = ON")
             db.execute("""
                 CREATE TABLE IF NOT EXISTS sface_profiles (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     name TEXT NOT NULL,
                     name_key TEXT NOT NULL UNIQUE,
                     samples BLOB NOT NULL
+                )
+            """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS profile_controls (
+                    profile_id INTEGER PRIMARY KEY REFERENCES sface_profiles(id) ON DELETE CASCADE,
+                    settings TEXT NOT NULL
                 )
             """)
             yield db
@@ -90,6 +98,18 @@ class FaceProfiles:
         with self._connect() as db:
             db.execute("PRAGMA secure_delete = ON")
             db.execute("DELETE FROM sface_profiles WHERE id = ?", (profile_id,))
+
+    def load_controls(self, profile_id: int) -> dict | None:
+        with self._connect() as db:
+            row = db.execute("SELECT settings FROM profile_controls WHERE profile_id = ?", (profile_id,)).fetchone()
+            return json.loads(row[0]) if row else None
+
+    def save_controls(self, profile_id: int, controls: dict) -> None:
+        with self._connect() as db:
+            db.execute("""
+                INSERT INTO profile_controls (profile_id, settings) VALUES (?, ?)
+                ON CONFLICT(profile_id) DO UPDATE SET settings = excluded.settings
+            """, (profile_id, json.dumps(controls)))
 
 
 def _validate_samples(samples: np.ndarray) -> np.ndarray:
