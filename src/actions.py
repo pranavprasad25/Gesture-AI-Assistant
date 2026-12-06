@@ -13,6 +13,7 @@ from shutil import which
 
 import pyautogui
 
+from src.desktop_settings import DEFAULT_CLICK_HOLD, DesktopSettings
 from src.mouse_controller import MouseController
 
 CONTROLS = {
@@ -46,7 +47,7 @@ class GestureHold:
         self._fired = None
         self._last_sample = None
 
-    def update(self, pose: str | None, now: float) -> str | None:
+    def update(self, pose: str | None, now: float, *, click_hold: float = DEFAULT_CLICK_HOLD) -> str | None:
         if self._last_sample is not None and now - self._last_sample > 0.35:
             self._candidate = None
             self._since = now
@@ -54,7 +55,11 @@ class GestureHold:
         if pose != self._candidate:
             self._candidate = pose
             self._since = now
-        delay = 0.065 if pose == "Point" else 0.22
+        delay = 0.22
+        if pose == "Point":
+            delay = 0.065
+        elif pose == "Peace sign":
+            delay = click_hold
         if now - self._since < delay:
             return None
         if pose != self._fired:
@@ -68,8 +73,9 @@ class GestureHold:
 
 
 class ActionDispatcher:
-    def __init__(self, mouse: MouseController) -> None:
+    def __init__(self, mouse: MouseController, settings: DesktopSettings | None = None) -> None:
         self.mouse = mouse
+        self._settings = settings or DesktopSettings()
         self.mode = "Pointer"
         self.enabled = False
         self.status = ""
@@ -118,7 +124,7 @@ class ActionDispatcher:
             self._hand = handedness
         if pose not in CONTROLS[self.mode]:
             pose = None
-        command = self._hold.update(pose, time.monotonic())
+        command = self._hold.update(pose, time.monotonic(), click_hold=self._settings.click_hold)
         if pose != "Point":
             self.mouse.reset_pointer()
         if pose != "Three fingers":

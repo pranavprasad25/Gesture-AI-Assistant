@@ -1,9 +1,12 @@
-"""Show a mirrored feed, live status and the active gesture guide."""
+"""Draw the desktop preview, controls, and calibration guide."""
 
 import cv2
 import numpy as np
 
 from src.actions import CONTROLS, ActionDispatcher
+from src.desktop_settings import (
+    CLICK_HOLD_RANGE, MAX_CAMERA_INDEX, REACH_RANGE, SENSITIVITY_RANGE, DesktopSettings,
+)
 from src.hand_tracker import HandResult
 from src.pause_hotkey import PAUSE_SHORTCUT
 
@@ -16,6 +19,14 @@ _BACKGROUND = (36, 27, 19)
 _TEXT = (245, 240, 233)
 _MUTED = (181, 169, 154)
 _BLUE = (255, 180, 92)
+_BUTTON = (95, 67, 41)
+_SLIDERS = (
+    ("Reach", "reach", REACH_RANGE, 155),
+    ("Sensitivity", "sensitivity", SENSITIVITY_RANGE, 212),
+    ("Click hold", "click_hold", CLICK_HOLD_RANGE, 269),
+)
+_SLIDER_LEFT = 25
+_SLIDER_RIGHT = 294
 _POSE_LABELS = {
     "Point": "Index only",
     "Peace sign": "Index + middle",
@@ -30,57 +41,163 @@ def _text(image, text, x, y, size=0.5, color=_TEXT, thickness=1) -> None:
     cv2.putText(image, text, (x, y), cv2.FONT_HERSHEY_SIMPLEX, size, color, thickness, cv2.LINE_AA)
 
 
+def _button(image, text, x1, y1, x2, y2, color=_BUTTON) -> None:
+    cv2.rectangle(image, (x1, y1), (x2, y2), color, cv2.FILLED)
+    _text(image, text, x1 + 9, y1 + 20, 0.46)
+
+
 class ControlPanel:
     WIDTH = 320
+    MIN_HEIGHT = 412
 
-    def __init__(self, dispatcher: ActionDispatcher) -> None:
+    def __init__(self, dispatcher: ActionDispatcher, settings: DesktopSettings) -> None:
         self._dispatcher = dispatcher
+        self._settings = settings
         self._image = None
         self._camera_width = 0
+        self.camera_live = False
+        self.calibrating = False
+        self.camera_notice = ""
+        self.camera_request = None
+        self.save_requested = False
+        self._selected_camera = settings.camera_index
 
-    def on_click(self, event, x, y, *_args) -> None:
+    def open_calibration(self) -> None:
+        if not self.calibrating:
+            self._selected_camera = self._settings.camera_index
+        self._dispatcher.pause("Actions paused for calibration")
+        self.calibrating = True
+
+    def toggle_actions(self) -> None:
+        if self.camera_live and not self.calibrating:
+            self._dispatcher.configure(enabled=not self._dispatcher.enabled)
+
+    def on_click(self, event, x, y, flags, *_args) -> None:
+        x -= self._camera_width
+        if self.calibrating:
+            if event == cv2.EVENT_LBUTTONUP:
+                if 49 <= y < 79:
+                    if 16 <= x <= 49:
+                        self._selected_camera = max(0, self._selected_camera - 1)
+                    elif 153 <= x <= 186:
+                        self._selected_camera = min(MAX_CAMERA_INDEX, self._selected_camera + 1)
+                    elif 205 <= x <= 303:
+                        self.camera_request = self._selected_camera
+                if 16 <= x <= 303 and 336 <= y <= 366:
+                    self.save_requested = True
+                    self.calibrating = False
+            if event == cv2.EVENT_LBUTTONUP or (
+                event == cv2.EVENT_MOUSEMOVE and flags & cv2.EVENT_FLAG_LBUTTON
+            ):
+                self._adjust_slider(x, y)
+            return
+
         if event != cv2.EVENT_LBUTTONUP:
             return
-        x -= self._camera_width
-        if 16 <= x < 304 and 58 <= y < 88:
-            self._dispatcher.configure(enabled=not self._dispatcher.enabled)
+        if 58 <= y < 88:
+            if 16 <= x < 205:
+                self.toggle_actions()
+            elif 213 <= x <= 303:
+                self.open_calibration()
         if 16 <= x < 304 and 120 <= y < 149:
             mode = tuple(CONTROLS)[(x - 16) // 96]
             self._dispatcher.configure(mode=mode)
 
+    def _adjust_slider(self, x: int, y: int) -> None:
+        if not 16 <= x <= 303:
+            return
+        for _, name, (minimum, maximum), line in _SLIDERS:
+            if abs(y - line) <= 13:
+                ratio = max(0, min(1, (x - _SLIDER_LEFT) / (_SLIDER_RIGHT - _SLIDER_LEFT)))
+                setattr(self._settings, name, round(minimum + ratio * (maximum - minimum), 3))
+                return
+
     def draw(
         self, frame: np.ndarray, hand: HandResult | None, pose: str | None, fps: float,
-        *, global_pause: bool,
+        *, global_pause: bool, camera_index: int | None,
     ) -> np.ndarray:
         height, width = frame.shape[:2]
         self._camera_width = width
-        shape = (max(height, 412), width + self.WIDTH, 3)
+        self.camera_live = camera_index is not None
+        shape = (max(height, self.MIN_HEIGHT), width + self.WIDTH, 3)
         if self._image is None or self._image.shape != shape:
             self._image = np.empty(shape, dtype=np.uint8)
         image = self._image
         image[height:, :width] = _BACKGROUND
-        image[:height, :width] = frame
+        preview = image[:height, :width]
+        preview[:] = frame
+
+        if self.calibrating and self.camera_live:
+            margin = (1 - self._settings.reach) / 2
+            corner = (round(width * margin), round(height * margin))
+            opposite = (round(width * (1 - margin)), round(height * (1 - margin)))
+            cv2.rectangle(preview, corner, opposite, _BLUE, 2, cv2.LINE_AA)
+            for x in (corner[0], opposite[0]):
+                for y in (corner[1], opposite[1]):
+                    cv2.circle(preview, (x, y), 6, _BLUE, cv2.FILLED, cv2.LINE_AA)
         if hand:
             points = [(round(point.x), round(point.y)) for point in hand.landmarks]
-            preview = image[:height, :width]
             for start, end in _CONNECTIONS:
                 cv2.line(preview, points[start], points[end], _BLUE, 1, cv2.LINE_AA)
             for point in points:
                 cv2.circle(preview, point, 3, _TEXT, cv2.FILLED, cv2.LINE_AA)
+            if self.calibrating:
+                cv2.circle(preview, points[8], 9, _BLUE, 2, cv2.LINE_AA)
+        if not self.camera_live:
+            _text(preview, "Waiting for a camera", 24, 44, 0.75, _TEXT, 2)
+            hint = ("Choose a camera and select Preview." if self.calibrating
+                    else "Open Calibrate to choose a camera.")
+            _text(preview, hint, 25, 72, 0.5, _MUTED)
 
         panel = image[:, width:]
         panel[:] = _BACKGROUND
+        if self.calibrating:
+            self._draw_calibration(panel, camera_index)
+        else:
+            self._draw_controls(panel, hand, pose, fps, global_pause)
+        return image
+
+    def _draw_calibration(self, panel, camera_index: int | None) -> None:
+        _text(panel, "Camera & calibration", 16, 27, 0.68, thickness=2)
+        _button(panel, "<", 16, 49, 49, 78)
+        _text(panel, f"Camera {self._selected_camera + 1}", 63, 69)
+        _button(panel, ">", 153, 49, 186, 78)
+        _button(panel, "Preview", 205, 49, 303, 78)
+        active = "No live camera" if camera_index is None else f"Using camera {camera_index + 1}"
+        _text(panel, active, 16, 98, 0.46, _BLUE)
+        _text(panel, self.camera_notice, 16, 116, 0.42, _MUTED)
+
+        for label, name, (minimum, maximum), line in _SLIDERS:
+            value = getattr(self._settings, name)
+            text = f"{value * 1000:.0f} ms" if name == "click_hold" else f"{value:.0%}"
+            _text(panel, label, 16, line - 15)
+            _text(panel, text, 235, line - 15, 0.47, _BLUE)
+            cv2.line(panel, (_SLIDER_LEFT, line), (_SLIDER_RIGHT, line), (123, 91, 60), 3, cv2.LINE_AA)
+            progress = (value - minimum) / (maximum - minimum)
+            position = round(_SLIDER_LEFT + (_SLIDER_RIGHT - _SLIDER_LEFT) * progress)
+            cv2.circle(panel, (position, line), 6, _BLUE, cv2.FILLED, cv2.LINE_AA)
+
+        _text(panel, "Point towards each blue corner.", 16, 299, 0.45)
+        _text(panel, "Adjust Reach until all four feel natural.", 16, 316, 0.43, _MUTED)
+        _button(panel, "Save & close", 16, 336, 303, 366)
+        _text(panel, "Gesture actions stay paused in setup.", 16, 391, 0.43, _MUTED)
+
+    def _draw_controls(self, panel, hand, pose, fps: float, global_pause: bool) -> None:
         state = self._dispatcher
         _text(panel, "Gesture AI Assistant", 16, 26, 0.66, thickness=2)
-        _text(panel, f"{fps:.0f} FPS  /  {'Hand detected' if hand else 'Show one hand'}", 16, 46, 0.43, _MUTED)
-        cv2.rectangle(panel, (16, 58), (303, 87), (95, 67, 41), cv2.FILLED)
-        _text(panel, "Pause actions [Space]" if state.enabled else "Enable actions [Space]", 26, 78)
+        detection = "Hand detected" if hand else "Show one hand"
+        label = f"{fps:.0f} FPS  /  {detection}" if self.camera_live else "Camera unavailable"
+        _text(panel, label, 16, 46, 0.43, _MUTED)
+        if self.camera_live:
+            _button(panel, "Pause actions [Space]" if state.enabled else "Enable actions [Space]", 16, 58, 204, 87)
+        else:
+            _button(panel, "Camera required", 16, 58, 204, 87, (54, 43, 33))
+        _button(panel, "Calibrate", 213, 58, 303, 87)
         _text(panel, "Gesture mode", 16, 109, 0.44, _MUTED)
         for index, mode in enumerate(CONTROLS):
             x = 16 + index * 96
             color = (123, 82, 46) if state.mode == mode else (54, 43, 33)
-            cv2.rectangle(panel, (x, 120), (x + 91, 148), color, cv2.FILLED)
-            _text(panel, f"{index + 1} {mode}", x + 6, 139, 0.45)
+            _button(panel, f"{index + 1} {mode}", x, 120, x + 91, 148, color)
         for index, (gesture, action) in enumerate(CONTROLS[state.mode].items()):
             y = 176 + index * 42
             _text(panel, _POSE_LABELS.get(gesture, gesture), 16, y, 0.53, _BLUE if pose == gesture else _TEXT)
@@ -90,5 +207,4 @@ class ControlPanel:
             _text(panel, state.status[:43], 16, 342, 0.41)
         shortcut = f"Pause anywhere: {PAUSE_SHORTCUT}" if global_pause else "Global pause unavailable"
         _text(panel, shortcut, 16, 369, 0.45, _BLUE if global_pause else _MUTED)
-        _text(panel, "Q or Esc to quit", 16, 391, 0.43, _MUTED)
-        return image
+        _text(panel, "S to calibrate  /  Q or Esc to quit", 16, 391, 0.43, _MUTED)

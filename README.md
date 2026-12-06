@@ -43,7 +43,7 @@ py -3.13 -m venv .venv
 ~~~
 
 1. Pick **Pointer**, **Media**, or **Tools** in the on-screen guide. Use <kbd>1</kbd>, <kbd>2</kbd>, or <kbd>3</kbd> while the window has focus.
-2. Select **Enable actions** or press <kbd>Space</kbd>. The app starts paused so you can check your camera view first.
+2. The app starts paused. Check your camera view, then select **Enable actions** or press <kbd>Space</kbd>. If you need to switch webcams or tune the pointer, open **Calibrate**.
 3. Face one palm toward the camera. Hold a pose briefly to trigger its action, then release before repeating.
 4. Press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>P</kbd> to pause gestures while any Windows app has focus. The camera preview stays live. To resume, return to Gesture AI and select **Enable actions** or press <kbd>Space</kbd>.
 5. Press <kbd>Q</kbd> or <kbd>Esc</kbd> to quit while the app has focus. If Windows cannot register the global shortcut, the guide shows **Global pause unavailable**. You can still pause with <kbd>Space</kbd> in the app or move the physical mouse to a screen corner to trigger the fail-safe.
@@ -54,6 +54,20 @@ Screenshots save to [screenshots/](screenshots/). The browser shortcut opens Chr
 <summary>See the Windows app</summary>
 
 <img src="docs/previews/windows.png" width="800" alt="Windows app with a tracked hand on the left and the Tools guide on the right">
+
+</details>
+
+#### Camera and cursor calibration
+
+1. Open **Calibrate** or press <kbd>S</kbd> while the window has focus. Gesture actions pause so you can adjust your setup.
+2. Use **<** and **>** to choose a numbered camera, then select **Preview**. If the selected camera cannot stream, the app attempts to restore the previous feed. Setup also opens automatically if the camera is unavailable on startup or disconnects.
+3. Point toward the four blue corners. Adjust **Reach** to fit how far you comfortably move your hand, **Sensitivity** to change how quickly the cursor follows, and **Click hold** to set how long you need to hold a peace sign.
+4. Select **Save & close**. Camera and calibration settings carry over to the next launch. Select **Enable actions** when you’re ready.
+
+<details>
+<summary>See the calibration screen</summary>
+
+<img src="docs/previews/calibration.png" width="800" alt="Windows calibration screen with a numbered camera picker, a blue tracking area, and sliders for reach, sensitivity, and click hold">
 
 </details>
 
@@ -82,12 +96,12 @@ Open [localhost on port 4173](http://127.0.0.1:4173/) and choose **Start camera*
 | **Tools** | Open your palm and spread all five fingers | Save a desktop screenshot or camera frame |
 | **Tools** | Raise four fingers and tuck your thumb | Open Chrome on Windows or highlight the **Open Google** link in the browser |
 
-**Tracking tip.** Keep your wrist and fingertips in frame. If the camera is busy, close the app using it and restart the preview.
+**Tracking tip.** Keep your wrist and fingertips in frame. If another app is using the webcam, close it and try **Preview** again.
 
 <details>
 <summary>Camera settings and model files</summary>
 
-The Windows app requests **640 × 480** by default. To change the camera index or resolution, copy [the example settings](.env.example) to an `.env` file and edit the camera values. Start with `CAMERA_INDEX=1` if index `0` opens the wrong webcam.
+The Windows app requests **640 × 480** by default. Copy [the example settings](.env.example) to an `.env` file to change the capture resolution or initial camera index. The camera picker displays one-based camera numbers, so Camera 1 corresponds to index 0. **Save & close** stores your preferences in `%LOCALAPPDATA%\GestureAI\settings.json`.
 
 The hand-tracking model is included in [models/](models/). Run `python scripts/download_models.py` if the model file is missing.
 
