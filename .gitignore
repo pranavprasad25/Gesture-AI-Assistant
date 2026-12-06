@@ -13,6 +13,8 @@ build/
 dist/
 node_modules/
 .vercel/
+models/*.onnx
+models/*-LICENSE.txt
 
 # IDE files
 .vscode/

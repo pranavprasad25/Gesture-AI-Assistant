@@ -48,6 +48,7 @@ Use **Python 3.13** and a webcam. From the project folder that contains `require
 ~~~powershell
 py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe scripts/download_models.py
 .\.venv\Scripts\python.exe main.py
 ~~~
 
@@ -65,6 +66,15 @@ Screenshots save to [screenshots/](screenshots/). The browser shortcut opens Chr
 <img src="docs/previews/windows.png" width="800" alt="Windows app with a tracked hand on the left and the Tools guide on the right">
 
 </details>
+
+#### Remember faces
+
+1. Face recognition starts automatically with the Windows camera. When the preview shows **Unknown person**, keep one person in frame, look ahead, and turn slightly while the app takes five clear samples.
+2. Check the preview in the name dialog, enter their name, and select **Save face**. Choose **Not now** to skip the prompt for that person until the next launch. You can still select **Remember face** to name them at any time.
+3. On later launches, the app greets a confirmed match with **Hi, [name]!** after several clear views agree. If the view is unclear or more than one face is visible, it withholds the greeting.
+4. Select **Manage** to forget a saved person or **Turn off** to stop recognition. Gesture actions pause during enrollment and profile management.
+
+Face recognition works offline. The app saves names and face templates in `%LOCALAPPDATA%\GestureAI\faces-sface.sqlite3`. Camera photos from enrollment are only used in memory.
 
 #### Camera and cursor calibration
 
@@ -137,7 +147,7 @@ Pinch-to-click is off by default. The peace sign works whether the option is on 
 
 The Windows app requests **640 × 480** by default. Copy [the example settings](.env.example) to an `.env` file to change the capture resolution or initial camera index. The camera picker displays one-based camera numbers, so Camera 1 corresponds to index 0. **Save & close** stores your preferences in `%LOCALAPPDATA%\GestureAI\settings.json`.
 
-The hand-tracking model is included in [models/](models/). Run `python scripts/download_models.py` if the model file is missing.
+The hand-tracking model is included in [models/](models/). The Windows face-recognition feature uses OpenCV's YuNet and SFace. Run `python scripts/download_models.py` to fetch the face models and their licenses or restore missing model files.
 
 </details>
 
@@ -163,6 +173,7 @@ From the project folder on Windows x64, install the source requirements above, t
 
 ~~~powershell
 .\.venv\Scripts\python.exe -m pip install PyInstaller==6.22.3
+.\.venv\Scripts\python.exe scripts/download_models.py
 .\.venv\Scripts\python.exe -m PyInstaller --noconfirm --workpath build/pyinstaller --distpath build/windows-release GestureAI.spec
 ~~~
 

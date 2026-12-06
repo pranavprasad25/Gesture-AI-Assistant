@@ -1,12 +1,16 @@
 """Draw the desktop preview, controls, and calibration guide."""
 
+from functools import lru_cache
+
 import cv2
 import numpy as np
+from PIL import Image, ImageDraw, ImageFont
 
 from src.actions import CONTROLS, ActionDispatcher
 from src.desktop_settings import (
     CLICK_HOLD_RANGE, MAX_CAMERA_INDEX, REACH_RANGE, SENSITIVITY_RANGE, DesktopSettings,
 )
+from src.face_memory import FaceAction, FaceView
 from src.hand_tracker import HandResult
 from src.pause_hotkey import PAUSE_SHORTCUT
 
@@ -63,9 +67,32 @@ def _hold_ring(panel, x: int, y: int, progress: float, latched: bool) -> None:
         cv2.line(panel, (x - 1, y + 4), (x + 5, y - 4), _GREEN, 2, cv2.LINE_AA)
 
 
+_FACE_BUTTON_TOP = 483
+_FACE_BUTTON_BOTTOM = 512
+
+
+@lru_cache(maxsize=1)
+def _name_image(name: str) -> np.ndarray:
+    for filename in ("Nirmala.ttc", "Nirmala.ttf", "segoeui.ttf"):
+        try:
+            font = ImageFont.truetype(filename, 17)
+            break
+        except OSError:
+            continue
+    else:
+        font = ImageFont.load_default()
+    text = name
+    while font.getlength(text) > 288:
+        name = name[:-1]
+        text = name + "…"
+    image = Image.new("RGB", (288, 25), _BACKGROUND[::-1])
+    ImageDraw.Draw(image).text((0, 1), text, font=font, fill=_GREEN[::-1])
+    return np.asarray(image)[:, :, ::-1]
+
+
 class ControlPanel:
     WIDTH = 320
-    MIN_HEIGHT = 412
+    MIN_HEIGHT = 530
 
     def __init__(self, dispatcher: ActionDispatcher, settings: DesktopSettings) -> None:
         self._dispatcher = dispatcher
@@ -77,6 +104,10 @@ class ControlPanel:
         self.camera_notice = ""
         self.camera_request = None
         self.save_requested = False
+        self.face_enabled = settings.face_recognition
+        self.face_view = (FaceView("Checking for a face") if self.face_enabled else
+                          FaceView("Recognition off", action=FaceAction.ENABLE))
+        self.face_request = None
         self._selected_camera = settings.camera_index
 
     def open_calibration(self) -> None:
@@ -86,7 +117,7 @@ class ControlPanel:
         self.calibrating = True
 
     def toggle_actions(self) -> None:
-        if self.camera_live and not self.calibrating:
+        if self.camera_live and not self.calibrating and self.face_view.action is not FaceAction.CANCEL:
             self._dispatcher.configure(enabled=not self._dispatcher.enabled)
 
     def on_click(self, event, x, y, flags, *_args) -> None:
@@ -122,6 +153,18 @@ class ControlPanel:
         if 16 <= x < 304 and 120 <= y < 149:
             mode = tuple(CONTROLS)[(x - 16) // 96]
             self._dispatcher.configure(mode=mode)
+        if _FACE_BUTTON_TOP <= y <= _FACE_BUTTON_BOTTOM:
+            for action, left, right in self._face_buttons():
+                if left <= x <= right:
+                    self.face_request = action
+                    break
+
+    def _face_buttons(self):
+        if self.face_view.action:
+            yield self.face_view.action, 16, 153
+        yield FaceAction.MANAGE, 161, 232
+        if self.face_enabled:
+            yield FaceAction.DISABLE, 240, 303
 
     def _adjust_slider(self, x: int, y: int) -> None:
         if not 16 <= x <= 303:
@@ -178,7 +221,19 @@ class ControlPanel:
             self._draw_calibration(panel, camera_index)
         else:
             self._draw_controls(panel, hand, pose, fps, global_pause)
+            self._draw_face_memory(panel)
         return image
+
+    def _draw_face_memory(self, panel) -> None:
+        cv2.line(panel, (16, 408), (303, 408), _RING_TRACK, 1, cv2.LINE_AA)
+        _text(panel, "Face memory", 16, 429, 0.49, _MUTED)
+        _text(panel, self.face_view.status, 16, 451, 0.53)
+        if self.face_view.name:
+            panel[452:477, 16:304] = _name_image(f"Hi, {self.face_view.name}!")
+        else:
+            _text(panel, self.face_view.hint, 16, 472, 0.42, _MUTED)
+        for action, left, right in self._face_buttons():
+            _button(panel, action.value, left, _FACE_BUTTON_TOP, right, _FACE_BUTTON_BOTTOM)
 
     def _draw_calibration(self, panel, camera_index: int | None) -> None:
         _text(panel, "Camera & calibration", 16, 27, 0.68, thickness=2)
@@ -212,7 +267,9 @@ class ControlPanel:
         detection = "Hand detected" if hand else "Show one hand"
         label = f"{fps:.0f} FPS  /  {detection}" if self.camera_live else "Camera unavailable"
         _text(panel, label, 16, 46, 0.43, _MUTED)
-        if self.camera_live:
+        if self.face_view.action is FaceAction.CANCEL:
+            _button(panel, "Paused for face capture", 16, 58, 204, 87, (54, 43, 33))
+        elif self.camera_live:
             _button(panel, "Pause actions [Space]" if state.enabled else "Enable actions [Space]", 16, 58, 204, 87)
         else:
             _button(panel, "Camera required", 16, 58, 204, 87, (54, 43, 33))

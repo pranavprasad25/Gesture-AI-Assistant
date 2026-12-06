@@ -34,6 +34,7 @@ class DesktopSettings:
     sensitivity: float = 0.45
     click_hold: float = DEFAULT_CLICK_HOLD
     pinch_click: bool = False
+    face_recognition: bool = True
 
     @classmethod
     def load(cls, path: Path) -> DesktopSettings:
@@ -50,6 +51,8 @@ class DesktopSettings:
 
         if type(saved.get("pinch_click")) is bool:
             defaults.pinch_click = saved["pinch_click"]
+        if type(saved.get("face_recognition")) is bool:
+            defaults.face_recognition = saved["face_recognition"]
         index = saved.get("camera_index")
         if type(index) is int and 0 <= index <= MAX_CAMERA_INDEX:
             defaults.camera_index = index

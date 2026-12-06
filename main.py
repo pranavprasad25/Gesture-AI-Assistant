@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import logging
 import sys
-from contextlib import ExitStack
+from contextlib import ExitStack, closing
+from pathlib import Path
+from tkinter import TclError
 
 import cv2
 import numpy as np
@@ -14,12 +16,43 @@ from src.camera import DesktopCamera
 from src.config import WINDOW_NAME
 from src.desktop_settings import DesktopSettings, settings_path
 from src.display import ControlPanel
+from src.face_dialogs import manage_faces, name_face
+from src.face_memory import FaceAction, FaceMemory
+from src.face_profiles import FaceProfiles
 from src.fps_counter import FPSCounter
 from src.hand_tracker import HandTracker
 from src.mouse_controller import MouseController
 from src.pause_hotkey import GlobalPauseHotkey
 
 logger = logging.getLogger(__name__)
+
+
+def _handle_face_request(
+    action: FaceAction, faces: FaceMemory, dispatcher: ActionDispatcher, settings: DesktopSettings, path: Path,
+) -> None:
+    if action is FaceAction.REMEMBER:
+        if faces.start_capture():
+            dispatcher.pause("Actions paused for face capture")
+    elif action is FaceAction.CANCEL:
+        faces.cancel_capture()
+    elif action is FaceAction.MANAGE:
+        dispatcher.pause("Actions paused for face management")
+        faces.reset()
+        try:
+            manage_faces(faces.profiles)
+        except TclError as error:
+            logger.warning("Could not open face management: %s", error)
+            dispatcher.pause("Could not open remembered faces")
+    elif action is FaceAction.RETRY:
+        faces.set_enabled(True)
+    elif action in (FaceAction.ENABLE, FaceAction.DISABLE):
+        settings.face_recognition = action is FaceAction.ENABLE
+        faces.set_enabled(settings.face_recognition)
+        try:
+            settings.save(path)
+        except OSError as error:
+            logger.warning("Could not save face recognition preference: %s", error)
+            dispatcher.pause("Face setting applied for this session")
 
 
 def main() -> int:
@@ -41,12 +74,16 @@ def main() -> int:
         idle_frame = np.full((480, 640, 3), (30, 23, 16), dtype=np.uint8)
         panel.camera_request = settings.camera_index
 
-        with GlobalPauseHotkey() as hotkey, ExitStack() as tracking:
+        profiles = FaceProfiles(path.with_name("faces-sface.sqlite3"))
+        with GlobalPauseHotkey() as hotkey, ExitStack() as tracking, closing(
+            FaceMemory(profiles, settings.face_recognition),
+        ) as faces:
             while True:
                 requested = panel.camera_request
                 if requested is not None:
                     panel.camera_request = None
                     dispatcher.pause("Actions paused")
+                    faces.reset()
                     tracking.close()
                     tracker = None
                     failures = 0
@@ -58,6 +95,10 @@ def main() -> int:
                         panel.camera_notice = f"Camera {requested + 1} did not start."
                         if camera.index is None:
                             panel.open_calibration()
+
+                if panel.face_request is not None:
+                    action, panel.face_request = panel.face_request, None
+                    _handle_face_request(action, faces, dispatcher, settings, path)
 
                 if panel.save_requested:
                     panel.save_requested = False
@@ -94,6 +135,21 @@ def main() -> int:
                     cv2.resizeWindow(WINDOW_NAME, width + panel.WIDTH, max(height, panel.MIN_HEIGHT))
 
                 hand = None
+                was_capturing = faces.capturing
+                enrollment = faces.update(frame if live and not panel.calibrating else None)
+                if faces.capturing and not was_capturing:
+                    dispatcher.pause("Actions paused for face capture")
+                panel.face_enabled = faces.enabled
+                panel.face_view = faces.view
+                if enrollment is not None:
+                    dispatcher.pause("Actions paused for name entry")
+                    try:
+                        if name_face(faces.profiles, enrollment):
+                            dispatcher.pause("Face saved. Actions paused.")
+                    except TclError as error:
+                        logger.warning("Could not open name entry: %s", error)
+                        dispatcher.pause("Could not open face name entry")
+                    continue
                 if live:
                     failures = 0
                     if tracker is None:

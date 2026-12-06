@@ -6,7 +6,10 @@ import sys
 from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs, copy_metadata
 
 root = Path(SPECPATH)
-datas = [(str(root / "models" / "hand_landmarker.task"), "models")]
+datas = [
+    (str(root / "models" / name), "models")
+    for name in ("hand_landmarker.task", "yunet.onnx", "sface.onnx", "yunet-LICENSE.txt", "sface-LICENSE.txt")
+]
 datas += collect_data_files("cv2", includes=["LICENSE*"])
 for distribution in ("mediapipe", "opencv-contrib-python", "pyautogui", "Pillow", "python-dotenv", "PyInstaller"):
     datas += copy_metadata(distribution, recursive=distribution != "PyInstaller")
