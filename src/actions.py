@@ -168,6 +168,21 @@ class ActionDispatcher:
         self._saving_annotation = annotation is not None
         self.status = "Saving annotated screenshot..." if self._saving_annotation else "Saving screenshot..."
 
+    def mix(self, mode: str, steps: int) -> None:
+        if not self.enabled or steps == 0:
+            return
+        try:
+            if mode == "Volume":
+                pyautogui.press("volumeup" if steps > 0 else "volumedown", presses=abs(steps))
+                self.status = "Volume up" if steps > 0 else "Volume down"
+            elif mode == "Scroll":
+                pyautogui.scroll(steps)
+                self.status = "Scrolled up" if steps > 0 else "Scrolled down"
+        except pyautogui.FailSafeException:
+            self.pause("Actions paused by mouse fail-safe")
+        except Exception as error:
+            self.status = f"Mixer failed: {error}"
+
     def update(
         self, pose: str | None, handedness: str | None, x: float = 0.0, y: float = 0.0,
         scroll_y: float = 0.0,

@@ -83,6 +83,7 @@ def main() -> int:
         failures = 0
         viewport = None
         tracker = None
+        tracked_hands = 1
         idle_frame = np.full((480, 640, 3), (30, 23, 16), dtype=np.uint8)
         panel.camera_request = settings.camera_index
 
@@ -153,7 +154,7 @@ def main() -> int:
                     viewport = width, height
                     cv2.resizeWindow(WINDOW_NAME, width + panel.WIDTH, max(height, panel.MIN_HEIGHT))
 
-                hand = None
+                hand = secondary = None
                 was_capturing = faces.capturing
                 setup_open = panel.calibrating or panel.studio_open or panel.ink_open
                 enrollment = faces.update(
@@ -177,11 +178,19 @@ def main() -> int:
                     continue
                 if live:
                     failures = 0
-                    if tracker is None:
-                        tracker = tracking.enter_context(HandTracker())
+                    hand_count = 2 if panel.mixer.enabled and dispatcher.mode == "Pointer" and not setup_open else 1
+                    if tracker is None or hand_count != tracked_hands:
+                        tracking.close()
+                        tracker = tracking.enter_context(HandTracker(max_hands=hand_count, mirrored=True))
+                        tracked_hands = hand_count
+                        dispatcher.reset_tracking()
+                        panel.mixer.reset()
                     # Keep the guide and cursor mapping in the same mirrored coordinates.
                     cv2.flip(frame, 1, dst=frame)
-                    hand = tracker.process(frame)
+                    if hand_count == 2:
+                        hand, secondary = panel.mixer.select_hands(tracker.process_all(frame))
+                    else:
+                        hand = tracker.process(frame)
                     fps.tick()
 
                 # The shortcut may have arrived while the camera or tracker was working.
@@ -224,6 +233,11 @@ def main() -> int:
                     dispatcher.run_shortcut(shortcut, wheel.target)
                 if learned_shortcut is not None:
                     dispatcher.run_shortcut(learned_shortcut, learned.target)
+                steps = panel.mixer.update(
+                    secondary, pose, height, now, available=dispatcher.enabled and dispatcher.mode == "Pointer"
+                    and not consumed and not handoff_control and not learned_control and not panel.ink_open,
+                )
+                dispatcher.mix(panel.mixer.mode, steps)
                 if hand and not consumed and not learned_control and not handoff_control and not panel.ink_open:
                     tip = hand.landmarks[8]
                     dispatcher.update(
@@ -233,7 +247,7 @@ def main() -> int:
                     dispatcher.update(None, None)
                 preview = panel.draw(
                     frame, hand, pose, fps.get_fps(),
-                    global_pause=hotkey.available, camera_index=camera.index if live else None,
+                    global_pause=hotkey.available, camera_index=camera.index if live else None, secondary=secondary,
                 )
                 cv2.imshow(WINDOW_NAME, preview)
 
@@ -254,6 +268,12 @@ def main() -> int:
                         continue
                     elif key in (ord("s"), ord("S")):
                         panel.open_calibration()
+                    elif key in (ord("m"), ord("M")):
+                        panel.mixer.cycle_mode()
+                        dispatcher.reset_tracking()
+                    elif key in (ord("d"), ord("D")) and panel.mixer.enabled:
+                        panel.mixer.switch_pointer()
+                        dispatcher.reset_tracking()
                     elif key == ord(" "):
                         panel.toggle_actions()
                     elif ord("1") <= key <= ord("3"):

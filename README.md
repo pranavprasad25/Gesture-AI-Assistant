@@ -98,6 +98,12 @@ Select **Pass Controls** or press **H**. With one clear face in view, hold a thu
 
 Remembered people can select **Save my controls** to keep their mode, reach, sensitivity, click timing, and pinch preference. Gesture AI loads those settings on their next turn. **End handoff** restores the shared settings and pauses actions.
 
+#### Two-Hand Mixer
+
+In **Pointer**, select **Mixer** or press **M** to cycle through **Off**, **Volume**, and **Scroll**. Choose your pointer hand with the adjacent button or **D**. The blue hand moves the cursor and the green hand adjusts the selected control.
+
+Keep pointing with your pointer hand. Point briefly with the other hand, then pinch and slowly move it up or down to change volume or scroll while the cursor keeps moving. Release the pinch to stop. Losing the pointer hand pauses the mixer until both hands are ready again.
+
 #### Camera and cursor calibration
 
 1. Open **Calibrate** or press <kbd>S</kbd> while the window has focus. Gesture actions pause so you can adjust your setup.

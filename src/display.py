@@ -16,6 +16,7 @@ from src.face_memory import FaceAction, FaceView
 from src.gesture_studio import EXAMPLE_COUNT, SHORTCUTS, SLOT_COUNT, GestureStudio
 from src.hand_tracker import HandResult
 from src.pause_hotkey import PAUSE_SHORTCUT
+from src.two_hand_mixer import TwoHandMixer
 
 _CONNECTIONS = (
     (0, 1), (1, 2), (2, 3), (3, 4), (0, 5), (5, 6), (6, 7), (7, 8),
@@ -95,7 +96,7 @@ def _name_image(name: str) -> np.ndarray:
 
 class ControlPanel:
     WIDTH = 320
-    MIN_HEIGHT = 650
+    MIN_HEIGHT = 643
 
     def __init__(self, dispatcher: ActionDispatcher, settings: DesktopSettings) -> None:
         self._dispatcher = dispatcher
@@ -117,6 +118,7 @@ class ControlPanel:
         self.ink_open = False
         self.ink_available = True
         self.handoff = None
+        self.mixer = TwoHandMixer()
         self.motion_hint = ""
         self._selected_camera = settings.camera_index
 
@@ -194,15 +196,22 @@ class ControlPanel:
                 if left <= x <= right:
                     self.face_request = action
                     break
-        if 16 <= x <= 153 and 526 <= y <= 555:
+        if 16 <= x <= 153 and 522 <= y <= 550:
             self.toggle_studio()
-        elif 162 <= x <= 303 and 526 <= y <= 555:
+        elif 162 <= x <= 303 and 522 <= y <= 550:
             self.toggle_ink()
-        if self.handoff and 566 <= y <= 595:
+        if self.handoff and 554 <= y <= 582:
             if 16 <= x <= 153:
                 self.handoff.toggle()
             elif 162 <= x <= 303 and self.handoff.can_save:
                 self.handoff.save_controls()
+        if 586 <= y <= 614:
+            if 16 <= x <= 153:
+                self.mixer.cycle_mode()
+                self._dispatcher.reset_tracking()
+            elif 162 <= x <= 303 and self.mixer.enabled:
+                self.mixer.switch_pointer()
+                self._dispatcher.reset_tracking()
 
     def _click_ink(self, x: int, y: int) -> None:
         if not 16 <= x <= 303:
@@ -262,7 +271,7 @@ class ControlPanel:
 
     def draw(
         self, frame: np.ndarray, hand: HandResult | None, pose: str | None, fps: float,
-        *, global_pause: bool, camera_index: int | None,
+        *, global_pause: bool, camera_index: int | None, secondary: HandResult | None = None,
     ) -> np.ndarray:
         height, width = frame.shape[:2]
         self._camera_width = width
@@ -286,10 +295,12 @@ class ControlPanel:
             for x in (corner[0], opposite[0]):
                 for y in (corner[1], opposite[1]):
                     cv2.circle(preview, (x, y), 6, _BLUE, cv2.FILLED, cv2.LINE_AA)
-        if hand:
-            points = [(round(point.x), round(point.y)) for point in hand.landmarks]
+        for tracked_hand, color in ((hand, _BLUE), (secondary, _GREEN)):
+            if tracked_hand is None:
+                continue
+            points = [(round(point.x), round(point.y)) for point in tracked_hand.landmarks]
             for start, end in _CONNECTIONS:
-                cv2.line(preview, points[start], points[end], _BLUE, 1, cv2.LINE_AA)
+                cv2.line(preview, points[start], points[end], color, 1, cv2.LINE_AA)
             for point in points:
                 cv2.circle(preview, point, 3, _TEXT, cv2.FILLED, cv2.LINE_AA)
             if self.calibrating:
@@ -314,16 +325,20 @@ class ControlPanel:
         else:
             self._draw_controls(panel, hand, pose, fps, global_pause)
             self._draw_face_memory(panel)
-            _button(panel, "Gesture Studio [T]", 16, 526, 153, 555)
-            _button(panel, "Air Ink [I]" if self.ink_available else "Air Ink unavailable", 162, 526, 303, 555)
+            _button(panel, "Gesture Studio [T]", 16, 522, 153, 550)
+            _button(panel, "Air Ink [I]" if self.ink_available else "Air Ink unavailable", 162, 522, 303, 550)
             if self.handoff:
                 label = "End handoff [H]" if self.handoff.enabled else "Pass Controls [H]"
-                _button(panel, label, 16, 566, 153, 595)
+                _button(panel, label, 16, 554, 153, 582)
                 if self.handoff.can_save:
-                    _button(panel, "Save my controls", 162, 566, 303, 595)
-                _text(panel, self.handoff.message, 16, 615, 0.42, _BLUE)
-            if self._dispatcher.study_label:
-                _text(panel, self._dispatcher.study_label, 16, 637, 0.43, _GREEN)
+                    _button(panel, "Save my controls", 162, 554, 303, 582)
+            _button(panel, f"Mixer {self.mixer.mode} [M]", 16, 586, 153, 614)
+            if self.mixer.enabled:
+                _button(panel, f"{self.mixer.primary_hand} pointer [D]", 162, 586, 303, 614)
+            if self.handoff and self.handoff.enabled:
+                _text(panel, self.handoff.message, 16, 633, 0.42, _BLUE)
+            elif self._dispatcher.study_label:
+                _text(panel, self._dispatcher.study_label, 16, 633, 0.43, _GREEN)
         return image
 
     def _draw_ink(self, panel) -> None:
@@ -464,4 +479,8 @@ class ControlPanel:
         _text(panel, shortcut, 16, 369, 0.45, _BLUE if global_pause else _MUTED)
         hint = ("Open palm for wheel  /  S for setup" if state.mode != "Tools"
                 else "S to calibrate  /  Q or Esc to quit")
+        if self.mixer.enabled and state.mode == "Pointer":
+            hint = "Point and pinch with your other hand."
+        if self.handoff and self.handoff.enabled and state.study_label:
+            hint = state.study_label
         _text(panel, self.motion_hint or hint, 16, 391, 0.43, _MUTED)
