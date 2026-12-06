@@ -92,16 +92,23 @@ class ActionDispatcher:
         self.status = ""
         self.reset_tracking()
 
+    def pause(self, reason: str) -> None:
+        self.configure(enabled=False)
+        self.status = reason
+
     def update(
         self, pose: str | None, handedness: str | None, x: float = 0.0, y: float = 0.0,
         scroll_y: float = 0.0,
     ) -> None:
         if self._screenshot is not None and self._screenshot.done():
             try:
-                self.status = f"Saved {self._screenshot.result().name}"
+                message = f"Saved {self._screenshot.result().name}"
             except Exception as error:
-                self.status = f"Screenshot failed: {error}"
+                message = f"Screenshot failed: {error}"
+                logger.warning("%s", message)
             self._screenshot = None
+            if self.enabled:
+                self.status = message
 
         if not self.enabled:
             return
@@ -121,8 +128,7 @@ class ActionDispatcher:
         try:
             self._execute(command, x, y, scroll_y)
         except pyautogui.FailSafeException:
-            self.configure(enabled=False)
-            self.status = "Actions paused by mouse fail-safe"
+            self.pause("Actions paused by mouse fail-safe")
         except Exception as error:
             self.status = f"Action failed: {error}"
 

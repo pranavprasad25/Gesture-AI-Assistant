@@ -86,6 +86,25 @@ class ActionTests(unittest.TestCase):
         dispatcher.update("Fist", "Right")
         media_key.assert_called_once_with("playpause")
 
+    @patch("src.actions.time.monotonic", side_effect=[0.0, 0.24, 0.48])
+    def test_pause_discards_pending_click_until_reenabled(self, _clock):
+        mouse = Mock()
+        dispatcher = ActionDispatcher(mouse)
+        self.addCleanup(dispatcher.close)
+        dispatcher.configure(enabled=True)
+        dispatcher.update("Peace sign", "Right")
+        dispatcher.pause("Actions paused by global shortcut")
+        dispatcher.update("Peace sign", "Right")
+        self.assertFalse(dispatcher.enabled)
+        self.assertEqual(dispatcher.status, "Actions paused by global shortcut")
+        mouse.click.assert_not_called()
+
+        dispatcher.configure(enabled=True)
+        dispatcher.update("Peace sign", "Right")
+        mouse.click.assert_not_called()
+        dispatcher.update("Peace sign", "Right")
+        mouse.click.assert_called_once()
+
     @patch("src.mouse_controller.pyautogui.size", return_value=(1920, 1080))
     @patch("src.mouse_controller.pyautogui.scroll")
     def test_scroll_reentry_establishes_fresh_anchor(self, scroll, _screen_size):

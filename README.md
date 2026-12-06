@@ -21,7 +21,7 @@
 | --- | --- |
 | Move the system cursor, click, and scroll. | Practise on targets and a scrollable list. |
 | Send system media keys, capture your desktop, and open Chrome. | Control a demo track, save a camera frame, and open Google from a link. |
-| Pause actions while keeping the camera preview running. | Use **Try** buttons to explore every action without a webcam. |
+| Pause actions from anywhere in Windows with Ctrl+Alt+P. | Use **Try** buttons to explore every action without a webcam. |
 
 Camera frames are processed on your device. Setup requires no microphone, account, or API key.
 
@@ -45,7 +45,8 @@ py -3.13 -m venv .venv
 1. Pick **Pointer**, **Media**, or **Tools** in the on-screen guide. Use <kbd>1</kbd>, <kbd>2</kbd>, or <kbd>3</kbd> while the window has focus.
 2. Select **Enable actions** or press <kbd>Space</kbd>. The app starts paused so you can check your camera view first.
 3. Face one palm toward the camera. Hold a pose briefly to trigger its action, then release before repeating.
-4. Press <kbd>Space</kbd> to pause or <kbd>Q</kbd> or <kbd>Esc</kbd> to quit while the window has focus. The mouse-corner fail-safe pauses actions if you move your physical mouse to a screen corner.
+4. Press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>P</kbd> to pause gestures while any Windows app has focus. The camera preview stays live. To resume, return to Gesture AI and select **Enable actions** or press <kbd>Space</kbd>.
+5. Press <kbd>Q</kbd> or <kbd>Esc</kbd> to quit while the app has focus. If Windows cannot register the global shortcut, the guide shows **Global pause unavailable**. You can still pause with <kbd>Space</kbd> in the app or move the physical mouse to a screen corner to trigger the fail-safe.
 
 Screenshots save to [screenshots/](screenshots/). The browser shortcut opens Chrome when it’s installed and falls back to your default browser.
 

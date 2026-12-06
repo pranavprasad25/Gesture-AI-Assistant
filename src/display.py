@@ -5,6 +5,7 @@ import numpy as np
 
 from src.actions import CONTROLS, ActionDispatcher
 from src.hand_tracker import HandResult
+from src.pause_hotkey import PAUSE_SHORTCUT
 
 _CONNECTIONS = (
     (0, 1), (1, 2), (2, 3), (3, 4), (0, 5), (5, 6), (6, 7), (7, 8),
@@ -49,6 +50,7 @@ class ControlPanel:
 
     def draw(
         self, frame: np.ndarray, hand: HandResult | None, pose: str | None, fps: float,
+        *, global_pause: bool,
     ) -> np.ndarray:
         height, width = frame.shape[:2]
         self._camera_width = width
@@ -86,5 +88,7 @@ class ControlPanel:
         _text(panel, pose or ("No mapped gesture" if hand else "Waiting for a hand"), 16, 317, 0.52, _BLUE)
         if state.status:
             _text(panel, state.status[:43], 16, 342, 0.41)
-        _text(panel, "Q or Esc to quit", 16, 385, 0.43, _MUTED)
+        shortcut = f"Pause anywhere: {PAUSE_SHORTCUT}" if global_pause else "Global pause unavailable"
+        _text(panel, shortcut, 16, 369, 0.45, _BLUE if global_pause else _MUTED)
+        _text(panel, "Q or Esc to quit", 16, 391, 0.43, _MUTED)
         return image

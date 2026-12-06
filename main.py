@@ -13,6 +13,7 @@ from src.fps_counter import FPSCounter
 from src.gesture_recognizer import recognize
 from src.hand_tracker import HandTracker
 from src.mouse_controller import MouseController
+from src.pause_hotkey import GlobalPauseHotkey
 
 logger = logging.getLogger(__name__)
 
@@ -37,7 +38,7 @@ def main() -> int:
         failures = 0
         first_frame = True
 
-        with HandTracker() as tracker:
+        with HandTracker() as tracker, GlobalPauseHotkey() as hotkey:
             while True:
                 ok, frame = camera.read()
                 if ok:
@@ -50,18 +51,22 @@ def main() -> int:
                     cv2.flip(frame, 1, dst=frame)
                     hand = tracker.process(frame)
                     pose = recognize(hand) if hand else None
+                    if hotkey.take_pause_request():
+                        dispatcher.pause("Actions paused by global shortcut")
                     if hand:
                         tip = hand.landmarks[8]
                         dispatcher.update(pose, hand.handedness, tip.x / width, tip.y / height, hand.landmarks[0].y / height)
                     else:
                         dispatcher.update(None, None)
                     fps.tick()
-                    cv2.imshow(WINDOW_NAME, panel.draw(frame, hand, pose, fps.get_fps()))
+                    preview = panel.draw(
+                        frame, hand, pose, fps.get_fps(), global_pause=hotkey.available,
+                    )
+                    cv2.imshow(WINDOW_NAME, preview)
                 else:
                     failures += 1
                     if failures == 1 and dispatcher.enabled:
-                        dispatcher.configure(enabled=False)
-                        dispatcher.status = "Camera interrupted. Actions paused."
+                        dispatcher.pause("Camera interrupted. Actions paused.")
                     if failures >= 10:
                         logger.error("The camera stopped returning frames. Reconnect it and restart the app.")
                         return 1
