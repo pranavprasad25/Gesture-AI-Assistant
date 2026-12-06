@@ -4,7 +4,7 @@
   <p><strong>Move the cursor, control media, and take screenshots with your hand.</strong></p>
   <p>System-wide controls on Windows and a browser practice area powered by MediaPipe.</p>
   <p>
-    <a href="#windows-app">Windows setup</a> ·
+    <a href="https://github.com/pranavprasad25/Gesture-AI-Assistant/releases/latest/download/GestureAI-Windows-x64.exe"><strong>Download Windows .exe</strong></a> ·
     <a href="#browser-practice">Browser setup</a> ·
     <a href="#gesture-guide">Gesture guide</a> ·
     <a href="#pinch-to-click">Pinch to click</a>
@@ -26,7 +26,15 @@
 
 Camera frames are processed on your device. Setup requires no microphone, account, or API key.
 
-## Quick start
+## Download for Windows
+
+1. [Download GestureAI-Windows-x64.exe](https://github.com/pranavprasad25/Gesture-AI-Assistant/releases/latest/download/GestureAI-Windows-x64.exe).
+2. Double-click the downloaded file on Windows x64. The executable includes Python and the hand-tracking model.
+3. Check the camera preview, choose a mode, and select **Enable actions**. If the preview is empty, open **Calibrate** and select another camera.
+
+The executable is unsigned, so Windows SmartScreen may display a prompt. Download it from the [official GitHub release](https://github.com/pranavprasad25/Gesture-AI-Assistant/releases/latest). The executable saves screenshots under `%LOCALAPPDATA%\GestureAI\screenshots`.
+
+## Run from source
 
 ~~~bash
 git clone https://github.com/pranavprasad25/Gesture-AI-Assistant.git
@@ -35,7 +43,7 @@ cd Gesture-AI-Assistant
 
 ### Windows app
 
-Use **Python 3.13** and a webcam. In PowerShell, run:
+Use **Python 3.13** and a webcam. From the project folder that contains `requirements.txt` and `main.py`, run these PowerShell commands:
 
 ~~~powershell
 py -3.13 -m venv .venv
@@ -148,3 +156,14 @@ npm run build
 ~~~
 
 The Windows entry point is [main.py](main.py), with desktop modules in [src/](src/). The browser app lives in [web/](web/) and builds to `dist/`.
+
+### Build the Windows executable
+
+From the project folder on Windows x64, install the source requirements above, then run:
+
+~~~powershell
+.\.venv\Scripts\python.exe -m pip install PyInstaller==6.22.3
+.\.venv\Scripts\python.exe -m PyInstaller --noconfirm --workpath build/pyinstaller --distpath build/windows-release GestureAI.spec
+~~~
+
+The standalone executable is created at `build/windows-release/GestureAI-Windows-x64.exe`.

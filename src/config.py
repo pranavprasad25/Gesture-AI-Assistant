@@ -1,11 +1,12 @@
 """Camera and hand-tracking configuration."""
 
 import os
+import sys
 from pathlib import Path
 
 from dotenv import dotenv_values
 
-_local_settings = dotenv_values()
+_local_settings = {} if getattr(sys, "frozen", False) else dotenv_values()
 
 
 def _setting(name: str, default: str) -> str:

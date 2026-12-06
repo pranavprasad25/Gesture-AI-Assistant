@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import sys
 from contextlib import ExitStack
 
 import cv2
@@ -140,6 +141,19 @@ def main() -> int:
             dispatcher.close()
 
 
+def configure_logging() -> None:
+    options = {"level": logging.INFO, "format": "%(levelname)s  %(message)s"}
+    if getattr(sys, "frozen", False):
+        log_path = settings_path().with_name("gesture-ai.log")
+        try:
+            log_path.parent.mkdir(parents=True, exist_ok=True)
+            logging.basicConfig(**options, filename=log_path, encoding="utf-8")
+            return
+        except OSError:
+            pass
+    logging.basicConfig(**options)
+
+
 if __name__ == "__main__":
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s  %(message)s")
+    configure_logging()
     raise SystemExit(main())

@@ -1,44 +1,35 @@
 # -*- mode: python ; coding: utf-8 -*-
 
+from pathlib import Path
+import sys
+
+from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs, copy_metadata
+
+root = Path(SPECPATH)
+datas = [(str(root / "models" / "hand_landmarker.task"), "models")]
+datas += collect_data_files("cv2", includes=["LICENSE*"])
+for distribution in ("mediapipe", "opencv-contrib-python", "pyautogui", "Pillow", "python-dotenv", "PyInstaller"):
+    datas += copy_metadata(distribution, recursive=distribution != "PyInstaller")
+
+python_license = Path(sys.base_prefix) / "LICENSE.txt"
+if python_license.is_file():
+    datas.append((str(python_license), "licenses/python"))
 
 a = Analysis(
-    ['main.py'],
-    pathex=[],
-    binaries=[],
-    datas=[('models', 'models')],
-    hiddenimports=[],
-    hookspath=[],
-    hooksconfig={},
-    runtime_hooks=[],
-    excludes=[],
-    noarchive=False,
-    optimize=0,
+    [str(root / "main.py")],
+    binaries=collect_dynamic_libs("mediapipe"),
+    datas=datas,
+    hooksconfig={"matplotlib": {"backends": ["Agg"]}},
 )
 pyz = PYZ(a.pure)
 
 exe = EXE(
     pyz,
     a.scripts,
-    [],
-    exclude_binaries=True,
-    name='GestureAI',
-    debug=False,
-    bootloader_ignore_signals=False,
-    strip=False,
-    upx=True,
-    console=False,
-    disable_windowed_traceback=False,
-    argv_emulation=False,
-    target_arch=None,
-    codesign_identity=None,
-    entitlements_file=None,
-)
-coll = COLLECT(
-    exe,
     a.binaries,
     a.datas,
-    strip=False,
-    upx=True,
-    upx_exclude=[],
-    name='GestureAI',
+    name="GestureAI-Windows-x64",
+    icon=str(root / "assets" / "windows" / "GestureAI.ico"),
+    console=False,
+    upx=False,
 )

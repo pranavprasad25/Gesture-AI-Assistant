@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+import sys
 import time
 import webbrowser
 from concurrent.futures import ThreadPoolExecutor
@@ -14,7 +15,7 @@ from typing import TYPE_CHECKING
 
 import pyautogui
 
-from src.desktop_settings import DEFAULT_CLICK_HOLD, DesktopSettings
+from src.desktop_settings import DEFAULT_CLICK_HOLD, DesktopSettings, settings_path
 from src.gesture_recognizer import PinchDetector, recognize
 from src.mouse_controller import MouseController
 
@@ -190,8 +191,9 @@ class ActionDispatcher:
 
 
 def save_screenshot() -> Path:
-    directory = Path("screenshots")
-    directory.mkdir(exist_ok=True)
+    root = settings_path().parent if getattr(sys, "frozen", False) else Path()
+    directory = root / "screenshots"
+    directory.mkdir(parents=True, exist_ok=True)
     filename = datetime.now().strftime("screenshot_%Y%m%d_%H%M%S_%f.png")
     path = directory / filename
     pyautogui.screenshot().save(path)
