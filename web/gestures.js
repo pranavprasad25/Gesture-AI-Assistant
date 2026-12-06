@@ -59,6 +59,11 @@ export class GestureHold {
     this.since = 0;
     this.fired = null;
     this.lastSample = null;
+    this.progress = 0;
+  }
+
+  get latched() {
+    return this.candidate !== null && this.candidate === this.fired;
   }
 
   update(pose, now) {
@@ -71,7 +76,11 @@ export class GestureHold {
       this.candidate = pose;
       this.since = now;
     }
-    if (now - this.since < (pose === 'Point' ? 65 : 220)) return null;
+    const delay = pose === 'Point' ? 65 : 220;
+    const elapsed = now - this.since;
+    this.progress = pose === null ? 0 : Math.min(1, elapsed / delay);
+    if (this.latched) this.progress = 1;
+    if (elapsed < delay) return null;
     if (pose !== this.fired) this.fired = null;
     if (pose === 'Point' || pose === 'Three fingers') return pose;
     if (pose === this.fired) return null;

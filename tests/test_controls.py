@@ -67,6 +67,34 @@ class ActionTests(unittest.TestCase):
         self.assertIsNone(hold.update("Peace sign", 0.85))
         self.assertEqual(hold.update("Peace sign", 1.09), "Peace sign")
 
+    def test_progress_uses_the_click_delay_and_resets_on_tracking_loss(self):
+        hold = GestureHold()
+        self.assertIsNone(hold.update("Peace sign", 0.0, click_hold=0.50))
+        self.assertEqual(hold.progress, 0.0)
+        self.assertIsNone(hold.update("Peace sign", 0.25, click_hold=0.50))
+        self.assertAlmostEqual(hold.progress, 0.50)
+        self.assertEqual(hold.update("Peace sign", 0.50, click_hold=0.50), "Peace sign")
+        self.assertTrue(hold.latched)
+        self.assertEqual(hold.progress, 1.0)
+        self.assertIsNone(hold.update(None, 0.55, click_hold=0.50))
+        self.assertFalse(hold.latched)
+        self.assertEqual(hold.progress, 0.0)
+        self.assertIsNone(hold.update("Peace sign", 0.58, click_hold=0.50))
+        self.assertTrue(hold.latched)
+        self.assertEqual(hold.progress, 1.0)
+
+    def test_progress_starts_over_after_a_gap_or_a_different_gesture(self):
+        hold = GestureHold()
+        hold.update("Fist", 0.0)
+        hold.update("Fist", 0.11)
+        self.assertAlmostEqual(hold.progress, 0.50)
+        hold.update("Fist", 0.60)
+        self.assertEqual(hold.progress, 0.0)
+        hold.update("Fist", 0.71)
+        self.assertAlmostEqual(hold.progress, 0.50)
+        hold.update("Thumb up", 0.76)
+        self.assertEqual(hold.progress, 0.0)
+
     @patch("src.actions.pyautogui.press")
     @patch("src.actions.time.monotonic", side_effect=[0.0, 0.30, 0.48, 0.72, 0.93, 1.16])
     def test_explicit_enable_and_selected_mode(self, _clock, media_key):

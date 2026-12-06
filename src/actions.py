@@ -46,6 +46,11 @@ class GestureHold:
         self._since = 0.0
         self._fired = None
         self._last_sample = None
+        self.progress = 0.0
+
+    @property
+    def latched(self) -> bool:
+        return self._candidate is not None and self._candidate == self._fired
 
     def update(self, pose: str | None, now: float, *, click_hold: float = DEFAULT_CLICK_HOLD) -> str | None:
         if self._last_sample is not None and now - self._last_sample > 0.35:
@@ -60,7 +65,11 @@ class GestureHold:
             delay = 0.065
         elif pose == "Peace sign":
             delay = click_hold
-        if now - self._since < delay:
+        elapsed = now - self._since
+        self.progress = min(1.0, elapsed / delay) if pose is not None else 0.0
+        if self.latched:
+            self.progress = 1.0
+        if elapsed < delay:
             return None
         if pose != self._fired:
             self._fired = None
@@ -83,6 +92,10 @@ class ActionDispatcher:
         self._hand = None
         self._executor = ThreadPoolExecutor(max_workers=1)
         self._screenshot = None
+
+    @property
+    def hold_feedback(self) -> tuple[float, bool]:
+        return self._hold.progress, self._hold.latched
 
     def reset_tracking(self) -> None:
         self.mouse.reset_pointer()

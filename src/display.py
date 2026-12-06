@@ -19,6 +19,10 @@ _BACKGROUND = (36, 27, 19)
 _TEXT = (245, 240, 233)
 _MUTED = (181, 169, 154)
 _BLUE = (255, 180, 92)
+_GREEN = (170, 225, 108)
+_MATCH = (78, 56, 32)
+_RING_TRACK = (122, 94, 62)
+_POSE_MODES = {pose: mode for mode, gestures in CONTROLS.items() for pose in gestures}
 _BUTTON = (95, 67, 41)
 _SLIDERS = (
     ("Reach", "reach", REACH_RANGE, 155),
@@ -44,6 +48,18 @@ def _text(image, text, x, y, size=0.5, color=_TEXT, thickness=1) -> None:
 def _button(image, text, x1, y1, x2, y2, color=_BUTTON) -> None:
     cv2.rectangle(image, (x1, y1), (x2, y2), color, cv2.FILLED)
     _text(image, text, x1 + 9, y1 + 20, 0.46)
+
+
+def _hold_ring(panel, x: int, y: int, progress: float, latched: bool) -> None:
+    center = (x, y)
+    cv2.circle(panel, center, 12, _RING_TRACK, 2, cv2.LINE_AA)
+    if progress >= 1:
+        cv2.circle(panel, center, 12, _GREEN, 2, cv2.LINE_AA)
+    elif progress > 0:
+        cv2.ellipse(panel, center, (12, 12), -90, 0, 360 * progress, _BLUE, 2, cv2.LINE_AA)
+    if latched:
+        cv2.line(panel, (x - 5, y), (x - 1, y + 4), _GREEN, 2, cv2.LINE_AA)
+        cv2.line(panel, (x - 1, y + 4), (x + 5, y - 4), _GREEN, 2, cv2.LINE_AA)
 
 
 class ControlPanel:
@@ -198,13 +214,35 @@ class ControlPanel:
             x = 16 + index * 96
             color = (123, 82, 46) if state.mode == mode else (54, 43, 33)
             _button(panel, f"{index + 1} {mode}", x, 120, x + 91, 148, color)
+        progress, latched = state.hold_feedback
         for index, (gesture, action) in enumerate(CONTROLS[state.mode].items()):
             y = 176 + index * 42
-            _text(panel, _POSE_LABELS.get(gesture, gesture), 16, y, 0.53, _BLUE if pose == gesture else _TEXT)
-            _text(panel, action, 16, y + 16, 0.43, _MUTED)
-        _text(panel, pose or ("No mapped gesture" if hand else "Waiting for a hand"), 16, 317, 0.52, _BLUE)
+            matched = pose == gesture
+            if matched:
+                cv2.rectangle(panel, (12, y - 20), (307, y + 19), _MATCH, cv2.FILLED)
+                cv2.line(panel, (13, y - 18), (13, y + 17), _BLUE, 2, cv2.LINE_AA)
+                if state.enabled:
+                    _hold_ring(panel, 282, y - 1, progress, latched)
+            _text(panel, _POSE_LABELS.get(gesture, gesture), 21, y, 0.51, _BLUE if matched else _TEXT)
+            _text(panel, action, 21, y + 15, 0.43, _TEXT if matched else _MUTED)
+
+        pose_name = pose or ("No mapped gesture" if hand else "Waiting for a hand")
+        _text(panel, pose_name, 16, 309, 0.52, _BLUE)
+        pose_mode = _POSE_MODES.get(pose)
+        if pose_mode and pose_mode != state.mode:
+            hint = f"Use {pose_mode} mode for this gesture"
+        elif pose_mode:
+            if not state.enabled:
+                hint = "Actions paused"
+            elif latched:
+                hint = "Release to repeat"
+            else:
+                hint = "Gesture active" if progress >= 1 else "Keep holding"
+        else:
+            hint = ""
+        _text(panel, hint, 16, 327, 0.43, _GREEN if pose_mode == state.mode and progress >= 1 else _MUTED)
         if state.status:
-            _text(panel, state.status[:43], 16, 342, 0.41)
+            _text(panel, state.status[:43], 16, 348, 0.41)
         shortcut = f"Pause anywhere: {PAUSE_SHORTCUT}" if global_pause else "Global pause unavailable"
         _text(panel, shortcut, 16, 369, 0.45, _BLUE if global_pause else _MUTED)
         _text(panel, "S to calibrate  /  Q or Esc to quit", 16, 391, 0.43, _MUTED)

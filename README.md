@@ -96,6 +96,15 @@ Open [localhost on port 4173](http://127.0.0.1:4173/) and choose **Start camera*
 | **Tools** | Open your palm and spread all five fingers | Save a desktop screenshot or camera frame |
 | **Tools** | Raise four fingers and tuck your thumb | Open Chrome on Windows or highlight the **Open Google** link in the browser |
 
+The matching command lights up in the gesture guide. When actions are enabled, the ring fills as you hold the pose. After a one-time action, the guide shows **Release to repeat**. If the gesture belongs to a different mode, the guide tells you which mode to use.
+
+<details>
+<summary>See the hold indicator in the browser</summary>
+
+<img src="docs/previews/gesture-progress.png" width="880" alt="The Save snapshot command highlighted while the progress ring fills around an open-palm gesture">
+
+</details>
+
 **Tracking tip.** Keep your wrist and fingertips in frame. If another app is using the webcam, close it and try **Preview** again.
 
 <details>

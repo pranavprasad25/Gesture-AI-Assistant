@@ -78,3 +78,39 @@ test('slow frames cannot complete a hold; pointing and scrolling stay continuous
   assert.equal(hold.update('Three fingers', 1050), 'Three fingers');
   assert.equal(hold.update('Three fingers', 1085), 'Three fingers');
 });
+
+
+test('shows hold progress from the action timer and keeps a fired pose latched', () => {
+  const hold = new GestureHold();
+  assert.equal(hold.update('Open palm', 0), null);
+  assert.equal(hold.progress, 0);
+  assert.equal(hold.update('Open palm', 110), null);
+  assert.equal(hold.progress, 0.5);
+  assert.equal(hold.update('Open palm', 220), 'Open palm');
+  assert.equal(hold.progress, 1);
+  assert.equal(hold.latched, true);
+  assert.equal(hold.update(null, 245), null);
+  assert.equal(hold.progress, 0);
+  assert.equal(hold.latched, false);
+  assert.equal(hold.update('Open palm', 270), null);
+  assert.equal(hold.progress, 1);
+  assert.equal(hold.latched, true);
+});
+
+test('clears the countdown after a frame gap, a pose change, or a mode reset', () => {
+  const hold = new GestureHold();
+  hold.update('Fist', 0);
+  hold.update('Fist', 110);
+  assert.equal(hold.progress, 0.5);
+  assert.equal(hold.update('Fist', 500), null);
+  assert.equal(hold.progress, 0);
+  hold.update('Fist', 610);
+  assert.equal(hold.progress, 0.5);
+  hold.update('Thumb up', 650);
+  assert.equal(hold.progress, 0);
+  hold.update('Thumb up', 815);
+  assert.equal(hold.progress, 0.75);
+  hold.reset();
+  assert.equal(hold.progress, 0);
+  assert.equal(hold.latched, false);
+});

@@ -13,6 +13,12 @@ const cursor = $('virtual-cursor');
 const scrollArea = $('scroll-area');
 const hold = new GestureHold();
 const modeButtons = document.querySelectorAll('[data-mode]');
+const gestureList = $('gesture-list');
+const detectedPose = $('current-pose');
+const holdHint = $('hold-hint');
+const poseModes = new Map(
+  Object.entries(modes).flatMap(([key, gestures]) => gestures.map(({ pose }) => [pose, key])),
+);
 const targets = board.querySelectorAll('[data-target]');
 
 const help = {
@@ -27,7 +33,7 @@ let stopCamera;
 let live = false;
 let paused = false;
 let lastHand;
-let lastPose;
+let highlightedRow;
 let lastSample = -Infinity;
 let ignoreBefore = 0;
 let scrollAnchor;
@@ -39,12 +45,21 @@ function feedback(message) {
   $('activity').textContent = message;
 }
 
-function updatePose(pose, label) {
-  if (lastPose === label) return;
-  lastPose = label;
-  $('current-pose').textContent = label;
-  for (const row of $('gesture-list').children) {
-    row.classList.toggle('matched', row.dataset.pose === pose);
+function updatePose(pose, label, { hint = '', progress = null } = {}) {
+  if (detectedPose.textContent !== label) detectedPose.textContent = label;
+  if (holdHint.textContent !== hint) holdHint.textContent = hint;
+
+  // Mode switches replace the rows, so compare the actual row as well as its gesture.
+  const row = pose && Array.from(gestureList.children).find((item) => item.dataset.pose === pose);
+  if (row !== highlightedRow) {
+    highlightedRow?.classList?.remove('matched', 'timing', 'complete');
+    row?.classList?.add('matched');
+    highlightedRow = row;
+  }
+  if (row) {
+    row.classList.toggle('timing', progress !== null);
+    row.classList.toggle('complete', progress === 1);
+    if (progress !== null) row.style.setProperty('--hold-progress', progress * 100 + '%');
   }
 }
 
@@ -61,7 +76,6 @@ function resetControls() {
 function setMode(nextMode) {
   mode = nextMode;
   resetControls();
-  lastPose = undefined;
   for (const button of modeButtons) {
     const selected = button.dataset.mode === mode;
     button.setAttribute('aria-pressed', selected);
@@ -94,7 +108,7 @@ function setMode(nextMode) {
     row.append(icon, text, tryButton);
     return row;
   });
-  $('gesture-list').replaceChildren(...rows);
+  gestureList.replaceChildren(...rows);
   updatePose(null, paused ? 'Actions paused' : live ? 'Show one hand' : 'Waiting for camera');
   feedback('Your last action will appear here.');
 }
@@ -198,12 +212,18 @@ function processFrame({ points, hand, timestamp }) {
     sampleCount = 0;
     sampleWindow = timestamp;
   }
+  if (timestamp < ignoreBefore) return;
   const pose = recognize(points, video.videoWidth / video.videoHeight);
+  const poseMode = poseModes.get(pose);
+  const command = poseMode === mode ? pose : null;
+  const label = pose || (points ? 'No mapped gesture' : 'Show one hand');
+  const otherMode = poseMode && !command
+    ? 'Use ' + poseMode[0].toUpperCase() + poseMode.slice(1) + ' mode'
+    : '';
   if (paused) {
-    updatePose(pose, pose ? pose + ' · paused' : 'Actions paused');
+    updatePose(command, label, { hint: otherMode || 'Actions paused' });
     return;
   }
-  if (timestamp < ignoreBefore) return;
   if (timestamp - lastSample > 350 || (hand && lastHand && hand !== lastHand)) {
     scrollAnchor = undefined;
     pointer = undefined;
@@ -212,14 +232,18 @@ function processFrame({ points, hand, timestamp }) {
   }
   lastHand = hand || lastHand;
   lastSample = timestamp;
-  const command = modes[mode].some((gesture) => gesture.pose === pose) ? pose : null;
-  updatePose(command, pose || (points ? 'No mapped gesture' : 'Show one hand'));
   if (command !== 'Three fingers') scrollAnchor = undefined;
   if (!points) {
     pointer = undefined;
     cursor.hidden = true;
   }
   const action = hold.update(command, timestamp);
+  if (command) {
+    const hint = hold.latched ? 'Release to repeat' : hold.progress === 1 ? 'Gesture active' : 'Keep holding';
+    updatePose(command, label, { hint, progress: hold.progress });
+  } else {
+    updatePose(null, label, { hint: otherMode });
+  }
   if (action) perform(action, points);
 }
 
