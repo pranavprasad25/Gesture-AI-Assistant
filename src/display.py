@@ -312,4 +312,6 @@ class ControlPanel:
             _text(panel, state.status[:43], 16, 348, 0.41)
         shortcut = f"Pause anywhere: {PAUSE_SHORTCUT}" if global_pause else "Global pause unavailable"
         _text(panel, shortcut, 16, 369, 0.45, _BLUE if global_pause else _MUTED)
-        _text(panel, "S to calibrate  /  Q or Esc to quit", 16, 391, 0.43, _MUTED)
+        hint = ("Open palm for wheel  /  S for setup" if state.mode != "Tools"
+                else "S to calibrate  /  Q or Esc to quit")
+        _text(panel, hint, 16, 391, 0.43, _MUTED)

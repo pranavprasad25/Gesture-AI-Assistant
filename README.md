@@ -76,6 +76,10 @@ Screenshots save to [screenshots/](screenshots/). The browser shortcut opens Chr
 
 Face recognition works offline. The app saves names and face templates in `%LOCALAPPDATA%\GestureAI\faces-sface.sqlite3`. Camera photos from enrollment are only used in memory.
 
+#### Air Command Wheel
+
+With actions enabled in **Pointer** or **Media**, hold an open palm to open the wheel at the cursor. Point and move your finger toward one of the four options, then pinch to confirm it. Make a fist to dismiss the wheel. The options follow the foreground app, with browser tab controls, Spotify playback controls, and general desktop shortcuts. Switching windows closes the wheel. **Tools** keeps its open-palm screenshot gesture.
+
 #### Camera and cursor calibration
 
 1. Open **Calibrate** or press <kbd>S</kbd> while the window has focus. Gesture actions pause so you can adjust your setup.

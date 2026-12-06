@@ -15,9 +15,11 @@ from typing import TYPE_CHECKING
 
 import pyautogui
 
+from src.command_wheel import Shortcut
 from src.desktop_settings import DEFAULT_CLICK_HOLD, DesktopSettings, settings_path
 from src.gesture_recognizer import PinchDetector, recognize
 from src.mouse_controller import MouseController
+from src.win_desktop import foreground_window
 
 if TYPE_CHECKING:
     from src.hand_tracker import HandResult
@@ -130,6 +132,23 @@ class ActionDispatcher:
     def pause(self, reason: str) -> None:
         self.configure(enabled=False)
         self.status = reason
+
+    def run_shortcut(self, shortcut: Shortcut, target: int | None = None) -> None:
+        if not self.enabled:
+            return
+        if target is not None and target != foreground_window():
+            self.status = "Shortcut canceled. Window changed."
+            return
+        try:
+            if shortcut.command is not None:
+                self._execute(shortcut.command, 0, 0, 0)
+            elif shortcut.keys:
+                pyautogui.hotkey(*shortcut.keys)
+                self.status = shortcut.label
+        except pyautogui.FailSafeException:
+            self.pause("Actions paused by mouse fail-safe")
+        except Exception as error:
+            self.status = f"Action failed: {error}"
 
     def update(
         self, pose: str | None, handedness: str | None, x: float = 0.0, y: float = 0.0,

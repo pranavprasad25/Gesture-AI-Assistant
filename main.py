@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import sys
+import time
 from contextlib import ExitStack, closing
 from pathlib import Path
 from tkinter import TclError
@@ -13,7 +14,9 @@ import numpy as np
 
 from src.actions import CONTROLS, ActionDispatcher
 from src.camera import DesktopCamera
+from src.command_wheel import CommandWheel
 from src.config import WINDOW_NAME
+from src.desktop_overlay import DesktopOverlay
 from src.desktop_settings import DesktopSettings, settings_path
 from src.display import ControlPanel
 from src.face_dialogs import manage_faces, name_face
@@ -57,6 +60,9 @@ def _handle_face_request(
 
 def main() -> int:
     camera = DesktopCamera()
+    overlay = DesktopOverlay()
+    wheel = CommandWheel()
+    wheel_available = True
     dispatcher = None
     window_open = False
     try:
@@ -98,6 +104,8 @@ def main() -> int:
 
                 if panel.face_request is not None:
                     action, panel.face_request = panel.face_request, None
+                    overlay.hide()
+                    wheel.reset()
                     _handle_face_request(action, faces, dispatcher, settings, path)
 
                 if panel.save_requested:
@@ -143,6 +151,8 @@ def main() -> int:
                 panel.face_view = faces.view
                 if enrollment is not None:
                     dispatcher.pause("Actions paused for name entry")
+                    overlay.hide()
+                    wheel.reset()
                     try:
                         if name_face(faces.profiles, enrollment):
                             dispatcher.pause("Face saved. Actions paused.")
@@ -163,7 +173,21 @@ def main() -> int:
                 if hotkey.take_pause_request():
                     dispatcher.pause("Actions paused by global shortcut")
                 pose = dispatcher.recognize_pose(hand)
-                if hand:
+                consumed, shortcut = wheel.update(
+                    hand, pose, time.monotonic(),
+                    available=wheel_available and dispatcher.enabled and dispatcher.mode != "Tools",
+                )
+                try:
+                    overlay.render_wheel(wheel.view)
+                except (OSError, TclError, ValueError) as error:
+                    logger.warning("Could not show command wheel: %s", error)
+                    overlay.close()
+                    wheel.reset()
+                    wheel_available = False
+                    dispatcher.pause("Wheel unavailable. Actions paused.")
+                if shortcut is not None:
+                    dispatcher.run_shortcut(shortcut, wheel.target)
+                if hand and not consumed:
                     tip = hand.landmarks[8]
                     dispatcher.update(
                         pose, hand.handedness, tip.x / width, tip.y / height, hand.landmarks[0].y / height,
@@ -190,6 +214,7 @@ def main() -> int:
         logger.exception("Gesture AI could not continue")
         return 1
     finally:
+        overlay.close()
         camera.close()
         if window_open:
             cv2.destroyAllWindows()
