@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d111b">
+  <meta name="description" content="Control a cursor, media and camera tools with hand gestures. Webcam tracking runs on your device.">
+  <title>Gesture AI Assistant</title>
+  <link rel="icon" href="/assets/gesture-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="width header-content">
+      <a class="brand" href="/" aria-label="Gesture AI home">
+        <img src="/assets/gesture-mark.svg" width="34" height="34" alt="">
+        <span>Gesture<span class="brand-accent">AI</span></span>
+      </a>
+      <nav aria-label="More information">
+        <a href="#desktop">Windows app <span aria-hidden="true">↗</span></a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="width">
+    <section class="intro" aria-labelledby="title">
+      <div>
+        <h1 id="title">Gesture AI Assistant<span>.</span></h1>
+        <p>Use your hand to move a cursor, control media, and capture a snapshot.</p>
+      </div>
+      <span class="privacy">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v2"/></svg>
+        On-device camera processing
+      </span>
+    </section>
+
+    <div class="workspace">
+      <section class="card camera-card" aria-labelledby="camera-heading">
+        <div class="card-header">
+          <h2 id="camera-heading">Camera preview</h2>
+          <span class="camera-state" id="camera-state"><i></i><span id="camera-state-label">Camera off</span></span>
+        </div>
+        <div id="viewfinder" class="viewfinder">
+          <div id="standby" class="standby" aria-hidden="true">
+            <div class="reference-hand">
+              <img id="standby-image" src="/assets/camera-standby.webp" width="1152" height="768" alt="">
+              <svg viewBox="0 0 1536 1024" preserveAspectRatio="xMidYMid meet">
+                <path d="M 741,828 L 870,713 L 910,631 L 995,532 L 1068,460 M 741,828 L 838,503 L 866,350 L 889,241 L 901,163 M 838,503 L 762,471 L 763,303 L 762,181 L 760,93 M 762,471 L 689,497 L 656,338 L 642,236 L 630,144 M 689,497 L 623,560 L 563,448 L 522,356 L 491,282 M 623,560 L 741,828"/>
+                <g>
+                  <circle cx="741" cy="828" r="10"/><circle cx="870" cy="713" r="8"/><circle cx="910" cy="631" r="8"/><circle cx="995" cy="532" r="8"/><circle cx="1068" cy="460" r="10"/>
+                  <circle cx="838" cy="503" r="8"/><circle cx="866" cy="350" r="8"/><circle cx="889" cy="241" r="8"/><circle cx="901" cy="163" r="10"/>
+                  <circle cx="762" cy="471" r="8"/><circle cx="763" cy="303" r="8"/><circle cx="762" cy="181" r="8"/><circle cx="760" cy="93" r="10"/>
+                  <circle cx="689" cy="497" r="8"/><circle cx="656" cy="338" r="8"/><circle cx="642" cy="236" r="8"/><circle cx="630" cy="144" r="10"/>
+                  <circle cx="623" cy="560" r="8"/><circle cx="563" cy="448" r="8"/><circle cx="522" cy="356" r="8"/><circle cx="491" cy="282" r="10"/>
+                </g>
+              </svg>
+            </div>
+          </div>
+          <video id="preview" autoplay muted playsinline hidden></video>
+          <canvas id="landmarks" aria-hidden="true" hidden></canvas>
+          <div class="camera-grid" aria-hidden="true"></div>
+          <div class="frame-guide" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+          <span class="preview-tag" id="preview-tag">Reference pose</span>
+          <span class="fps" id="fps" hidden></span>
+        </div>
+        <div class="camera-footer">
+          <div class="camera-controls">
+            <button class="primary" id="camera">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="12" height="12" rx="2"/><path d="m15 10 6-3v10l-6-3"/></svg>
+              <span id="camera-label">Start camera</span>
+            </button>
+            <button class="secondary" id="demo">Try without camera</button>
+          </div>
+          <p id="camera-message" role="status">Start your camera to see live hand tracking.</p>
+        </div>
+      </section>
+
+      <aside class="card guide-card" aria-labelledby="guide-heading">
+        <div class="guide-title">
+          <h2 id="guide-heading">Gesture guide</h2>
+          <p>Choose what you want to control.</p>
+        </div>
+        <div class="mode-picker" role="group" aria-label="Gesture modes">
+          <button type="button" data-mode="pointer" aria-pressed="true">Pointer</button>
+          <button type="button" data-mode="media" aria-pressed="false">Media</button>
+          <button type="button" data-mode="tools" aria-pressed="false">Tools</button>
+        </div>
+        <ul class="gesture-list" id="gesture-list"></ul>
+        <div class="guide-footer">
+          <div class="detector-icon" aria-hidden="true">⌖</div>
+          <div>
+            <span class="tiny-label">Detected gesture</span>
+            <strong id="current-pose">Waiting for camera</strong>
+          </div>
+          <button id="pause" type="button" class="secondary" hidden>Pause actions</button>
+        </div>
+      </aside>
+
+      <section id="practice" class="card practice-card" aria-labelledby="practice-heading">
+        <div class="card-header">
+          <div>
+            <h2 id="practice-heading" tabindex="-1">Practice area</h2>
+            <p id="practice-help">Use the pointer gestures here. Try moving to a target and clicking it.</p>
+          </div>
+        </div>
+        <div class="practice-inner">
+          <div id="pointer-panel">
+            <div class="target-area" id="target-area" aria-label="Pointer targets">
+              <button type="button" data-target="A" aria-label="Activate target A">A</button>
+              <button type="button" data-target="B" aria-label="Activate target B">B</button>
+              <button type="button" data-target="C" aria-label="Activate target C">C</button>
+              <div class="virtual-cursor" id="virtual-cursor" hidden aria-hidden="true"></div>
+            </div>
+            <div class="scroll-area" id="scroll-area" tabindex="0" aria-label="Scrollable practice list">
+              <p>Scroll practice</p><p>Move your hand up or down with three fingers raised.</p><p>Keep the same pose as you change direction.</p><p>End of the list</p>
+            </div>
+          </div>
+          <div id="media-panel" hidden>
+            <div class="media-controls">
+              <button id="play" class="primary" type="button">Play demo audio</button>
+              <label for="volume">Volume <output id="volume-level" for="volume">60%</output></label>
+              <input id="volume" type="range" min="0" max="100" value="60" step="1">
+              <audio id="audio" src="/assets/practice-loop.wav" preload="none" loop></audio>
+            </div>
+          </div>
+          <div id="tools-panel" hidden>
+            <div class="tool-controls">
+              <button class="primary" id="snapshot" type="button">Save camera snapshot</button>
+              <a class="secondary" id="open-google" href="https://www.google.com/" target="_blank" rel="noopener noreferrer">Open Google ↗</a>
+            </div>
+          </div>
+          <p class="activity" id="activity" role="status">Your last action will appear here.</p>
+        </div>
+      </section>
+
+      <section class="card desktop-card" id="desktop" aria-labelledby="desktop-heading">
+        <div class="desktop-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg>
+        </div>
+        <h2 id="desktop-heading">Control your Windows desktop</h2>
+        <p>The browser controls this practice area. Run the Python app for your real cursor, system media keys, and desktop screenshots.</p>
+        <details class="desktop-setup">
+          <summary>View desktop setup</summary>
+          <p>With Python 3.13 installed, run these commands in PowerShell from the repository folder.</p>
+          <pre><code>py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe main.py</code></pre>
+        </details>
+      </section>
+    </div>
+  </main>
+
+  <footer class="width site-footer">
+    <span>Gesture AI Assistant</span>
+    <a href="https://github.com/pranavprasad25/Gesture-AI-Assistant">Source on GitHub ↗</a>
+  </footer>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

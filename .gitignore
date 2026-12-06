@@ -5,11 +5,14 @@ __pycache__/
 
 # Virtual environments
 venv/
+.venv/
 env/
 
 # Build files
 build/
 dist/
+node_modules/
+.vercel/
 
 # IDE files
 .vscode/

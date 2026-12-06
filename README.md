@@ -1,127 +1,69 @@
-# 🤖 Gesture AI Assistant
+# Gesture AI Assistant
 
-A powerful desktop application that lets you control your computer using **hand gestures** and **voice commands**. Built with Python, OpenCV, MediaPipe, and PyAutoGUI.
+Control a cursor, media, and screenshots with hand gestures. Use the Windows app for system-wide controls or run the browser version to practise locally. Both use MediaPipe Hand Landmarker and process webcam frames on your device. A microphone and API key are unnecessary.
 
-![Python](https://img.shields.io/badge/Python-3.9%2B-blue?logo=python)
-![OpenCV](https://img.shields.io/badge/OpenCV-4.8%2B-green?logo=opencv)
-![MediaPipe](https://img.shields.io/badge/MediaPipe-0.10%2B-orange)
-![OpenAI](https://img.shields.io/badge/ChatGPT-Voice-white?logo=openai)
+## Desktop app (Windows)
 
----
+Use Python 3.13 and a webcam. From a PowerShell window in the repository:
 
-## ✨ Key Features
-
-| Feature | Details |
-|---|---|
-| **Virtual Mouse** | Move the cursor smoothly with your index finger, left-click, and scroll up/down. |
-| **Gesture Macros** | Trigger system actions (media controls, volume, screenshots, app launch) instantly. |
-| **Voice Assistant** | Say "assistant" to chat with ChatGPT. It responds with text-to-speech. |
-| **Smart HUD** | Live on-screen overlays show current gesture, mouse state, confidence, and FPS. |
-| **Debouncing** | Built-in cooldowns and confidence thresholds prevent accidental triggers. |
-
----
-
-## ✋ Gesture Controls
-
-Control your PC with these simple hand shapes. A reference card is always displayed on-screen.
-
-| Gesture | Action |
-|---------|--------|
-| **☝️ Pointing** (Index only) | **Move Mouse** |
-| **✌️ Two Fingers** | **Left Click** |
-| **🤟 Three Fingers** | **Scroll Mode** (Move hand up/down) |
-| **🖖 Four Fingers** (No thumb) | **Open Chrome** |
-| **🖐️ Open Palm** | **Screenshot** |
-| **✊ Fist** | **Play / Pause Media** |
-| **👍 Thumbs Up** | **Volume Up** |
-| **👎 Thumbs Down** | **Volume Down** |
-
----
-
-## 🎙️ Voice Assistant
-
-The assistant listens in the background. 
-1. Say **"assistant"** to wake it up.
-2. Ask your question or give a command (e.g., "assistant, what's the weather today?").
-3. The AI (ChatGPT) will process your request and speak the answer aloud.
-4. Voice feedback is also provided for gesture actions (e.g., it says "Screenshot taken").
-
----
-
-## 🚀 Getting Started
-
-### Prerequisites
-
-- **Python 3.9+**
-- A working **webcam**
-- An **OpenAI API Key** (for the voice assistant)
-
-### Installation
-
-```bash
-# 1. Clone the repository
-git clone https://github.com/your-username/Gesture-AI-Assistant.git
-cd Gesture-AI-Assistant
-
-# 2. Create a virtual environment (recommended)
-python -m venv venv
-# Windows:
-venv\Scripts\activate
-# macOS / Linux:
-source venv/bin/activate
-
-# 3. Install dependencies
-pip install -r requirements.txt
-
-# 4. Set up environment variables
-cp .env.example .env
-# Edit .env and add your OPENAI_API_KEY
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe main.py
 ```
 
-### Run
+1. Choose **Pointer**, **Media**, or **Tools** from the guide, or press **1**, **2**, or **3** while the app window has focus.
+2. Select **Enable actions** or press **Space**. The app starts paused so you can check the camera view first.
+3. Show one hand with your palm facing the webcam. Hold an action pose briefly, then release it before repeating. To scroll, keep three fingers raised and move your hand vertically.
+4. Press **Space** or click **Pause actions** to pause. Press **Q** or **Esc** to quit while the app window has focus. Moving the physical mouse to a screen corner also pauses desktop actions when PyAutoGUI detects the fail-safe.
 
-```bash
-python main.py
+Screenshots save to `screenshots/` in the working directory. The app opens Chrome if installed and otherwise opens the default browser. Windows sends media gestures to the system media controls.
+
+The model is included in `models/`. Run `python scripts/download_models.py` if the model is missing. To choose a different webcam, copy `.env.example` to `.env` and change `CAMERA_INDEX` from `0` to `1` or another device index. The default camera request is **640 × 480**.
+
+## Browser practice
+
+Use Node.js 24, Python 3 for the local server, and a current browser such as Chrome or Edge.
+
+```sh
+npm ci
+npm run build
+python -m http.server 4173 --bind 127.0.0.1 --directory dist
 ```
 
-Press **Q** or **Esc** to quit the application.
+Open [localhost on port 4173](http://127.0.0.1:4173/), select **Start camera**, and allow camera access. Use **Pause actions** to keep the preview running without activating gestures, or **Stop camera** to release the webcam. When you leave the tab, the camera stops. **Try without camera** opens the practice area, and the **Try** buttons let you test each action manually.
 
----
+In this version, pointer and scroll gestures control the practice area, media gestures control a demo track, and snapshots download the mirrored camera frame. The four-finger gesture highlights an **Open Google** link you can select. Use the Windows app for your system cursor, system media keys, Chrome, and full desktop screenshots.
 
-## ⚙️ Configuration
+## Gesture controls
 
-All settings live in [`src/config.py`](src/config.py) and `.env`. Key options:
+| Mode | Gesture | Action |
+| --- | --- | --- |
+| Pointer | Point with your index finger | Move the cursor |
+| Pointer | Raise your index and middle fingers in a peace sign | Left click once |
+| Pointer | Raise your index, middle, and ring fingers, then move vertically | Scroll up or down |
+| Media | Close your hand into a fist | Play or pause |
+| Media | Point only your thumb up | Increase volume |
+| Media | Point only your thumb down | Decrease volume |
+| Tools | Open your palm and spread all five fingers | Save a screenshot or camera snapshot |
+| Tools | Raise four fingers and tuck your thumb | Open Chrome on Windows, or highlight the Google link in the browser |
 
-| Parameter | Default | Description |
-|---|---|---|
-| `CAMERA_INDEX` | `0` | Webcam device index |
-| `GESTURE_CONFIDENCE_THRESHOLD` | `0.6` | Minimum confidence to trigger actions |
-| `MOUSE_SMOOTHING` | `0.35` | Higher = smoother but more lag |
-| `CHATGPT_MODEL` | `gpt-4o-mini` | LLM model for the voice assistant |
-| `VOICE_WAKE_WORD` | `"assistant"` | Trigger phrase for voice commands |
+If tracking is inconsistent, face your palm toward the camera and keep your wrist and fingertips in the frame. If another application has the webcam open, close it and restart the camera.
 
----
+## What changed
 
-## 📁 Project Structure
+- Replaced the desktop debug overlay with an always-visible guide for the selected mode, live gesture feedback, and an enable/pause control.
+- Removed speech recognition, text-to-speech, and ChatGPT setup. The camera pipeline now tracks one hand at a lower default resolution and reuses its image buffers.
+- Changed gesture holds to use elapsed time. Clicks, screenshots, and media shortcuts fire once per hold. Leaving the scroll pose resets its position so re-entering it does not produce a scroll jump.
+- Added the browser practice area. Webcam inference runs in a Web Worker and skips frames when inference is busy, so it cannot build up a queue.
+- Fixed the GitHub Actions setup and added regression checks for gesture recognition, holds, and scroll re-entry.
 
-```text
-Gesture-AI-Assistant/
-├── main.py                 # Application entry point & orchestration
-├── requirements.txt        # Python dependencies
-├── .env.example            # Environment variables template
-└── src/
-    ├── config.py           # Tunable constants & thresholds
-    ├── hand_tracker.py     # MediaPipe wrapper for reliable tracking
-    ├── gesture_recognizer.py # Logic to turn landmarks into gesture labels
-    ├── mouse_controller.py # Maps landmarks to PyAutoGUI movements
-    ├── actions.py          # Action dispatcher with debouncing
-    ├── voice_assistant.py  # Speech recognition & Text-to-Speech
-    ├── chatgpt_service.py  # OpenAI API integration
-    └── display.py          # OpenCV drawing (HUD, skeleton, text)
+## Development checks
+
+```sh
+python -B -m unittest discover -s tests
+npm test
+npm run build
 ```
 
----
-
-## 📄 License
-
-This project is released under the [MIT License](LICENSE).
+The Python entry point is `main.py` and the desktop modules are in `src/`. The browser UI and tracker live in `web/`, and the web build outputs to `dist/`.
